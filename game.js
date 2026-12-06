@@ -688,8 +688,9 @@
 
   function drawPlayerSprite(context, player) {
     const { x, y, width, height, direction, isMoving, animationTime } = player;
-    const stride = isMoving ? Math.sin(animationTime * 12) * 3 : 0;
-    const bob = isMoving ? Math.abs(Math.sin(animationTime * 12)) * 1.5 : Math.sin(animationTime * 2.4) * 1;
+    const gait = Math.sin(animationTime * 12);
+    const stride = isMoving ? gait * 4 : 0;
+    const bob = isMoving ? Math.abs(gait) * 1.8 : Math.sin(animationTime * 2.4) * 0.75;
     context.save();
     context.translate(Math.round(x + width / 2), Math.round(y + bob));
     if (direction === "left") context.scale(-1, 1);
@@ -943,6 +944,25 @@
     }
     ctx.fillStyle = "#d34a2b";
     ctx.fillRect(x + 189, 282, 5, 20);
+    ctx.save();
+    for (let puff = 0; puff < 3; puff += 1) {
+      const progress = (time * 0.2 + index * 0.13 + puff / 3) % 1;
+      const radius = 4 + progress * 7;
+      ctx.globalAlpha = (1 - progress) * 0.12;
+      ctx.fillStyle = "#b0aaa0";
+      ctx.beginPath();
+      ctx.ellipse(
+        x + 104 + Math.sin(time + puff + index) * 6,
+        210 - progress * 42,
+        radius,
+        radius * 0.68,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+    ctx.restore();
     ctx.restore();
   }
 
@@ -1018,9 +1038,9 @@
       ctx.lineTo(end.x, end.y);
       ctx.globalAlpha = pulse * 0.42;
       ctx.strokeStyle = segment.color;
-      ctx.lineWidth = 19;
+      ctx.lineWidth = 19 + pulse * 2;
       ctx.shadowColor = segment.color;
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 22 + pulse * 8;
       ctx.stroke();
       ctx.globalAlpha = 0.78 + pulse * 0.2;
       ctx.strokeStyle = gradient;
@@ -1144,11 +1164,12 @@
 
       if (lock.activatedAt !== null) {
         const activationProgress = Math.min((time - lock.activatedAt) / 1.1, 1);
+        const easedProgress = 1 - Math.pow(1 - activationProgress, 2);
         ctx.globalAlpha = 1 - activationProgress;
         ctx.strokeStyle = feedbackColor;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2.5 - activationProgress * 1.5;
         ctx.beginPath();
-        ctx.arc(lock.position.x, lock.position.y, 18 + activationProgress * 10, 0, Math.PI * 2);
+        ctx.arc(lock.position.x, lock.position.y, 18 + easedProgress * 14, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
@@ -1599,6 +1620,7 @@
 
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
+    updateMirrorAnimations(deltaSeconds);
     lightBeamStates.animationTime += deltaSeconds;
     lightBeamStates.segments = lightBeamStates.active ? traceLightBeam() : [];
     if (!lightBeamStates.active) filterStates.forEach((filter) => {
@@ -1713,6 +1735,7 @@
       screenUi.innerHTML = `
         <div class="game-message">
           <span class="live-dot"></span><span>SHIFT IN PROGRESS</span>
+          ${getSoundToggleMarkup()}
           <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
           <button class="restart-button" data-action="restart" aria-label="Restart level" title="Restart">↻</button>
         </div>
@@ -1730,6 +1753,9 @@
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateInteractionPrompt();
     }
+    if (gameState.screen !== "playing") {
+      screenUi.insertAdjacentHTML("beforeend", getSoundToggleMarkup("sound-toggle-floating"));
+    }
   }
 
   function startLevel1() {
@@ -1744,6 +1770,11 @@
   }
 
   function handleAction(action) {
+    if (action === "toggle-mute") {
+      soundSystemState.muted = !soundSystemState.muted;
+      renderOverlay();
+      return;
+    }
     if (action === "start" || action === "restart" || action === "replay-level1") {
       startLevel1();
     } else if (action === "pause" && gameState.screen === "playing") {
@@ -1773,7 +1804,10 @@
 
   screenUi.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
-    if (button) handleAction(button.dataset.action);
+    if (button) {
+      if (button.dataset.action !== "toggle-mute") playSound("ui");
+      handleAction(button.dataset.action);
+    }
   });
   canvas.addEventListener("click", (event) => {
     if (gameState.screen !== "playing") return;

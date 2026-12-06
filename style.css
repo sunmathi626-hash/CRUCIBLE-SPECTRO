@@ -107,6 +107,7 @@ body {
   background: #383b39;
   outline: none;
 }
+.ui-button:active, button.level-card:active { transform: translateY(0) scale(.99); }
 .ui-button.primary {
   border-color: #d59242;
   background: linear-gradient(100deg, #a64e2c, #783923);
@@ -297,12 +298,33 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   cursor: pointer;
   pointer-events: auto;
 }
+.sound-toggle {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #77766c;
+  background: rgba(15, 17, 18, .76);
+  color: #f0c16f;
+  font: 14px Consolas, monospace;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.sound-toggle-floating {
+  position: absolute;
+  top: 20px;
+  right: 26px;
+}
 .pause-button:hover, .restart-button:hover,
-.pause-button:focus-visible, .restart-button:focus-visible {
+.pause-button:focus-visible, .restart-button:focus-visible,
+.sound-toggle:hover, .sound-toggle:focus-visible {
   border-color: #e4a957;
   background: #383b39;
   outline: none;
 }
+.sound-toggle:active { transform: scale(.96); }
 .movement-panel {
   position: absolute;
   bottom: 12px;
@@ -384,7 +406,9 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .keyboard-hint { display: block; font-size: 8px; }
   .keyboard-hint span { float: right; }
   .game-message { top: 7px; right: 7px; gap: 4px; font-size: 7px; }
-  .pause-button, .restart-button { width: 21px; height: 21px; }
+  .pause-button, .restart-button, .sound-toggle { width: 21px; height: 21px; }
+  .sound-toggle { font-size: 12px; }
+  .sound-toggle-floating { top: 7px; right: 7px; }
   .pause-button { margin-left: 2px; }
   .movement-panel { bottom: 7px; left: 7px; gap: 4px; padding: 5px 6px; font-size: 7px; }
   .movement-panel kbd { min-width: 14px; height: 14px; font-size: 7px; }
