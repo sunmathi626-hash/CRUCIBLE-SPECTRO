@@ -46,9 +46,9 @@
   ];
   const filterSystemState = { selectedFilterId: null, interactionRange: 72 };
   const securityLockStates = [
-    { id: "fire-lock", name: "FIRE", position: { x: 210, y: 394 }, size: { width: 32, height: 32 }, orientation: "horizontal", requiredColor: "#ff5158", active: false, beamDetected: false, activatedAt: null },
-    { id: "water-lock", name: "WATER", position: { x: 280, y: 314 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#55a9ff", active: false, beamDetected: false, activatedAt: null },
-    { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, activatedAt: null }
+    { id: "fire-lock", name: "FIRE", position: { x: 210, y: 394 }, size: { width: 32, height: 32 }, orientation: "horizontal", requiredColor: "#ff5158", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null },
+    { id: "water-lock", name: "WATER", position: { x: 280, y: 314 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#55a9ff", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null },
+    { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null }
   ];
   let emitterInstructionElement = null;
 
@@ -115,6 +115,8 @@
     securityLockStates.forEach((lock) => {
       lock.active = false;
       lock.beamDetected = false;
+      lock.correctBeamDetected = false;
+      lock.wrongBeamDetected = false;
       lock.activatedAt = null;
     });
   }
@@ -390,14 +392,17 @@
 
   function updateSecurityLocks() {
     securityLockStates.forEach((lock) => {
-      const beamDetected = gameState.screen === "playing" &&
-        lightBeamStates.active &&
-        lightBeamStates.segments.some((segment) =>
-          segment.color.toLowerCase() === lock.requiredColor &&
+      const beamSegments = gameState.screen === "playing" && lightBeamStates.active
+        ? lightBeamStates.segments.filter((segment) =>
           segmentIntersectsRectangle(segment, getSecurityLockBounds(lock), lightBeamStates.thickness)
-        );
-      lock.beamDetected = beamDetected;
-      if (beamDetected && !lock.active) {
+        )
+        : [];
+      lock.beamDetected = beamSegments.length > 0;
+      lock.correctBeamDetected = beamSegments.some((segment) =>
+        segment.color.toLowerCase() === lock.requiredColor
+      );
+      lock.wrongBeamDetected = lock.beamDetected && !lock.correctBeamDetected;
+      if (lock.correctBeamDetected && !lock.active) {
         lock.active = true;
         lock.activatedAt = gameState.elapsed;
       }
@@ -971,6 +976,7 @@
       const bounds = getSecurityLockBounds(lock);
       const pulse = (Math.sin(time * 6 + index * 1.7) + 1) / 2;
       const energized = lock.active || lock.beamDetected;
+      const feedbackColor = lock.wrongBeamDetected && !lock.active ? "#ff5b50" : lock.requiredColor;
       const indicatorX = lock.orientation === "horizontal"
         ? lock.position.x
         : bounds.x + bounds.width - 3;
@@ -979,21 +985,27 @@
         : lock.position.y;
 
       ctx.save();
-      ctx.shadowColor = lock.requiredColor;
+      ctx.shadowColor = feedbackColor;
       ctx.shadowBlur = energized ? 12 + pulse * 14 : 2;
       ctx.fillStyle = "#14191a";
       ctx.fillRect(bounds.x, bounds.y, bounds.width, 5);
       ctx.fillRect(bounds.x, bounds.y + bounds.height - 5, bounds.width, 5);
       ctx.fillRect(bounds.x, bounds.y + 5, 5, bounds.height - 10);
       ctx.fillRect(bounds.x + bounds.width - 5, bounds.y + 5, 5, bounds.height - 10);
-      ctx.strokeStyle = energized ? lock.requiredColor : "#707777";
+      ctx.strokeStyle = energized ? feedbackColor : "#707777";
       ctx.lineWidth = energized ? 2 : 1;
       ctx.strokeRect(bounds.x + 0.5, bounds.y + 0.5, bounds.width - 1, bounds.height - 1);
-      ctx.strokeStyle = energized ? lock.requiredColor : "#394142";
+      ctx.strokeStyle = energized ? feedbackColor : "#394142";
       ctx.lineWidth = 2;
       ctx.strokeRect(bounds.x + 9, bounds.y + 9, bounds.width - 18, bounds.height - 18);
 
-      ctx.fillStyle = lock.active ? lock.requiredColor : lock.beamDetected ? "#fff2d6" : "#404849";
+      ctx.fillStyle = lock.active
+        ? lock.requiredColor
+        : lock.wrongBeamDetected
+          ? "#ff5b50"
+          : lock.beamDetected
+            ? "#fff2d6"
+            : "#404849";
       ctx.beginPath();
       ctx.arc(indicatorX, indicatorY, lock.active ? 3 + pulse : 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -1001,7 +1013,7 @@
       if (lock.activatedAt !== null) {
         const activationProgress = Math.min((time - lock.activatedAt) / 1.1, 1);
         ctx.globalAlpha = 1 - activationProgress;
-        ctx.strokeStyle = lock.requiredColor;
+        ctx.strokeStyle = feedbackColor;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(lock.position.x, lock.position.y, 18 + activationProgress * 10, 0, Math.PI * 2);
