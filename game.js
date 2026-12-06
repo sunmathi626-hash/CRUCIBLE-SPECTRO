@@ -34,15 +34,15 @@
     segments: []
   };
   const mirrorStates = [
-    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 135, size: { width: 32, height: 12 }, active: true },
-    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 135, size: { width: 32, height: 12 }, active: true },
-    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 45, size: { width: 32, height: 12 }, active: true }
+    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 0, initialRotation: 0, size: { width: 32, height: 12 }, active: true }
   ];
   const mirrorSystemState = { selectedMirrorId: null, interactionRange: 78 };
   const filterStates = [
-    { id: "filter-red", name: "Red Filter", position: { x: 150, y: 394 }, size: { width: 24, height: 34 }, color: "#ff5158", active: true, beamDetected: false },
-    { id: "filter-blue", name: "Blue Filter", position: { x: 280, y: 340 }, size: { width: 34, height: 24 }, color: "#55a9ff", active: true, beamDetected: false },
-    { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: true, beamDetected: false }
+    { id: "filter-red", name: "Red Filter", position: { x: 150, y: 394 }, size: { width: 24, height: 34 }, color: "#ff5158", active: true, initialActive: true, beamDetected: false },
+    { id: "filter-blue", name: "Blue Filter", position: { x: 280, y: 340 }, size: { width: 34, height: 24 }, color: "#55a9ff", active: false, initialActive: false, beamDetected: false },
+    { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: true, initialActive: true, beamDetected: false }
   ];
   const filterSystemState = { selectedFilterId: null, interactionRange: 72 };
   const securityLockStates = [
@@ -119,6 +119,22 @@
       lock.wrongBeamDetected = false;
       lock.activatedAt = null;
     });
+  }
+
+  function resetLightPuzzle() {
+    mirrorStates.forEach((mirror) => {
+      mirror.rotation = mirror.initialRotation;
+      mirror.active = true;
+    });
+    filterStates.forEach((filter) => {
+      filter.active = filter.initialActive;
+      filter.beamDetected = false;
+    });
+    mirrorSystemState.selectedMirrorId = null;
+    filterSystemState.selectedFilterId = null;
+    lightBeamStates.active = false;
+    lightBeamStates.segments = [];
+    resetSecurityLocks();
   }
 
   function getNearbyMirrorEntry() {
@@ -1248,6 +1264,9 @@
     ctx.fillRect(73, 50, 59, 5);
     ctx.fillStyle = "#d6d3c9";
     ctx.fillText("SCRAP  00", 180, 56);
+    ctx.fillStyle = "#aeb7b2";
+    ctx.font = "700 7px monospace";
+    ctx.fillText("RED>FIRE  BLUE>WATER  YELLOW>EARTH", 30, 71);
     securityLockStates.forEach((lock, index) => {
       const x = 30 + index * 75;
       ctx.fillStyle = lock.wrongBeamDetected && !lock.active
@@ -1428,8 +1447,7 @@
     if (action === "start") {
       gameState.screen = "playing";
       Object.assign(playerState, createPlayerState());
-      lightBeamStates.active = false;
-      resetSecurityLocks();
+      resetLightPuzzle();
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
