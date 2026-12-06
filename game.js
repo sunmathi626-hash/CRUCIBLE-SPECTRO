@@ -320,6 +320,82 @@
       }
     ]
   };
+  const LEVEL2_LOCK_CHARGE_DURATION = 0.65;
+  const LEVEL2_LOCK_BEAM_THICKNESS = 2;
+  const level2ElementalLockStates = [
+    {
+      id: "level2-fire-lock",
+      name: "FIRE LOCK",
+      element: "FIRE",
+      symbol: "F",
+      requiredColor: "#ff5b56",
+      receiverId: "receiver-red",
+      position: { ...ringStates.receivers[0].position },
+      size: { width: 32, height: 32 },
+      beamBounds: {
+        x: ringStates.receivers[0].position.x - 7,
+        y: ringStates.receivers[0].position.y - 1.6,
+        width: 14,
+        height: 3.2
+      },
+      active: false,
+      beamDetected: false,
+      correctBeamDetected: false,
+      wrongColorDetected: false,
+      wrongColorName: "",
+      wrongColorUntil: 0,
+      progress: 0,
+      activatedAt: null
+    },
+    {
+      id: "level2-water-lock",
+      name: "WATER LOCK",
+      element: "WATER",
+      symbol: "W",
+      requiredColor: "#5da8ff",
+      receiverId: "receiver-blue",
+      position: { ...ringStates.receivers[1].position },
+      size: { width: 32, height: 32 },
+      beamBounds: {
+        x: ringStates.receivers[1].position.x - 7,
+        y: ringStates.receivers[1].position.y - 1.6,
+        width: 14,
+        height: 3.2
+      },
+      active: false,
+      beamDetected: false,
+      correctBeamDetected: false,
+      wrongColorDetected: false,
+      wrongColorName: "",
+      wrongColorUntil: 0,
+      progress: 0,
+      activatedAt: null
+    },
+    {
+      id: "level2-earth-lock",
+      name: "EARTH LOCK",
+      element: "EARTH",
+      symbol: "E",
+      requiredColor: "#ffd45b",
+      receiverId: "receiver-yellow",
+      position: { ...ringStates.receivers[2].position },
+      size: { width: 32, height: 32 },
+      beamBounds: {
+        x: ringStates.receivers[2].position.x - 7,
+        y: ringStates.receivers[2].position.y - 1.6,
+        width: 14,
+        height: 3.2
+      },
+      active: false,
+      beamDetected: false,
+      correctBeamDetected: false,
+      wrongColorDetected: false,
+      wrongColorName: "",
+      wrongColorUntil: 0,
+      progress: 0,
+      activatedAt: null
+    }
+  ];
   let emitterInstructionElement = null;
 
   function playSound(name) {
@@ -431,8 +507,13 @@
     return getGearById("gear-a").radius / getGearById("gear-b").radius;
   }
 
+  function areLevel2LocksActivated() {
+    return level2ElementalLockStates.every((lock) => lock.active);
+  }
+
   function isLevel2GateOpen() {
-    if (!gearStates.mechanismUnlocked || !ringStates.lightAligned || gearStates.gateReleasedAt === null) return false;
+    if (!gearStates.mechanismUnlocked || !areLevel2LocksActivated() ||
+        gearStates.gateReleasedAt === null) return false;
     return gameState.elapsed - gearStates.gateReleasedAt >= LEVEL2_GATE_OPEN_DURATION;
   }
 
@@ -476,6 +557,16 @@
     ringStates.receivers.forEach((receiver) => {
       receiver.beamDetected = false;
       receiver.active = false;
+    });
+    level2ElementalLockStates.forEach((lock) => {
+      lock.active = false;
+      lock.beamDetected = false;
+      lock.correctBeamDetected = false;
+      lock.wrongColorDetected = false;
+      lock.wrongColorName = "";
+      lock.wrongColorUntil = 0;
+      lock.progress = 0;
+      lock.activatedAt = null;
     });
     ringStates.rings.forEach((ring) => {
       const gear = getGearById(ring.connectedGearId);
@@ -942,7 +1033,7 @@
       }
       return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / CLICK EMPTY TO DESELECT`;
     }
-    if (gearStates.gateReleasedAt !== null) return "GEAR TRAIN AND LIGHT PATH ALIGNED / GATE RELEASED";
+    if (gearStates.gateReleasedAt !== null) return "THREE ELEMENTAL LOCKS OPEN / EXIT GATE RELEASED";
     if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
@@ -1238,6 +1329,60 @@
       : `${alignedBeams}/3 COLOR PATHS ALIGNED`;
   }
 
+  function areLevel2RingsSettled() {
+    return ringStates.rings.every((ring) =>
+      Math.abs(ring.speed) < 0.01 &&
+      ring.mirrors.every((mirror) => Math.abs(mirror.targetLocalRotation - mirror.localRotation) < 0.01)
+    );
+  }
+
+  function updateLevel2ElementalLocks(deltaSeconds, ringsSettled) {
+    level2ElementalLockStates.forEach((lock) => {
+      const beamContacts = ringStates.beams.flatMap((beam) =>
+        beam.segments
+          .filter((segment) => Collision.segmentIntersectsRectangle(
+            segment,
+            lock.beamBounds,
+            LEVEL2_LOCK_BEAM_THICKNESS
+          ))
+          .map((segment) => ({ beam, segment }))
+      );
+      const correctContact = beamContacts.some(({ beam }) =>
+        beam.receiverId === lock.receiverId &&
+        beam.color === lock.requiredColor &&
+        beam.routeAligned &&
+        beam.receiverHit
+      );
+      const wrongContact = beamContacts.find(({ beam }) => beam.color !== lock.requiredColor);
+      lock.beamDetected = beamContacts.length > 0;
+      lock.correctBeamDetected = correctContact;
+      lock.wrongColorDetected = Boolean(wrongContact);
+
+      if (wrongContact && !lock.active) {
+        lock.wrongColorName = wrongContact.beam.id.toUpperCase();
+        lock.wrongColorUntil = gameState.elapsed + 1.1;
+      }
+
+      if (lock.active) {
+        lock.progress = 1;
+        return;
+      }
+
+      if (correctContact && gearStates.mechanismUnlocked && ringsSettled) {
+        lock.progress = Math.min(1, lock.progress + deltaSeconds / LEVEL2_LOCK_CHARGE_DURATION);
+      } else {
+        lock.progress = Math.max(0, lock.progress - deltaSeconds / LEVEL2_LOCK_CHARGE_DURATION);
+      }
+
+      if (lock.progress >= 1) {
+        lock.active = true;
+        lock.activatedAt = gameState.elapsed;
+        playSound("lock");
+        setGearFeedback(`${lock.name} ACTIVATED`, 2.5);
+      }
+    });
+  }
+
   function updateLevel2Rings(deltaSeconds) {
     ringStates.animationTime += deltaSeconds;
     ringStates.rings.forEach((ring) => {
@@ -1258,14 +1403,12 @@
     });
     traceLevel2LightBeam();
 
-    const ringsSettled = ringStates.rings.every((ring) =>
-      Math.abs(ring.speed) < 0.01 &&
-      ring.mirrors.every((mirror) => Math.abs(mirror.targetLocalRotation - mirror.localRotation) < 0.01)
-    );
-    if (gearStates.mechanismUnlocked && ringStates.lightAligned && ringsSettled &&
+    const ringsSettled = areLevel2RingsSettled();
+    updateLevel2ElementalLocks(deltaSeconds, ringsSettled);
+    if (gearStates.mechanismUnlocked && areLevel2LocksActivated() && ringsSettled &&
         gearStates.gateReleasedAt === null) {
       gearStates.gateReleasedAt = gameState.elapsed;
-      setGearFeedback("ALL THREE COLOR PATHS ALIGNED / GATE RELEASED", 4);
+      setGearFeedback("ALL THREE ELEMENTAL LOCKS OPEN / GATE RELEASED", 4);
       playSound("door");
     }
   }
@@ -2470,23 +2613,64 @@
       ctx.restore();
     });
 
-    ringStates.receivers.forEach((receiver) => {
+  }
+
+  function drawLevel2ElementalLocks(time) {
+    level2ElementalLockStates.forEach((lock) => {
+      const wrongFlash = !lock.active && lock.wrongColorUntil > gameState.elapsed;
+      const openingProgress = lock.active
+        ? Math.min((time - lock.activatedAt) / 0.45, 1)
+        : 0;
+      const shackleOffset = openingProgress * 6;
       ctx.save();
-      ctx.translate(receiver.position.x, receiver.position.y);
-      ctx.fillStyle = receiver.active
-        ? receiver.color
-        : receiver.beamDetected ? "#f0c46e" : "#343d3e";
-      ctx.shadowColor = receiver.active ? receiver.color : receiver.beamDetected ? "#f0c46e" : "#6f7b78";
-      ctx.shadowBlur = receiver.active ? 18 : receiver.beamDetected ? 10 : 3;
-      ctx.fillRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
-      ctx.strokeStyle = receiver.active ? "#ffffff" : "#9ba6a2";
-      ctx.lineWidth = receiver.active ? 2 : 1;
-      ctx.strokeRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
-      ctx.restore();
-      ctx.fillStyle = receiver.active ? receiver.color : "#c0c6be";
+      ctx.translate(lock.position.x, lock.position.y);
+      ctx.shadowColor = wrongFlash ? "#ff504d" : lock.requiredColor;
+      ctx.shadowBlur = lock.active ? 16 : wrongFlash ? 14 : 7;
+      ctx.fillStyle = "#182022";
+      ctx.fillRect(-lock.size.width / 2, -lock.size.height / 2, lock.size.width, lock.size.height);
+      ctx.strokeStyle = lock.active ? "#efffdc" : wrongFlash ? "#ff7369" : lock.requiredColor;
+      ctx.lineWidth = lock.active || wrongFlash ? 2 : 1.5;
+      ctx.strokeRect(-lock.size.width / 2, -lock.size.height / 2, lock.size.width, lock.size.height);
+      ctx.fillStyle = "#75817e";
+      [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.strokeStyle = lock.active ? "#d9ffd1" : lock.requiredColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-5 + shackleOffset, -5);
+      ctx.lineTo(-5 + shackleOffset, -11);
+      ctx.arc(shackleOffset, -11, 5, Math.PI, Math.PI * 2);
+      ctx.lineTo(5 + shackleOffset, -5);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = lock.active ? "#d9ffd1" : "#e7e4da";
       ctx.textAlign = "center";
-      ctx.font = "700 8px monospace";
-      ctx.fillText(`${receiver.id.replace("receiver-", "").toUpperCase()} ${receiver.active ? "ALIGNED" : "RECEIVER"}`, receiver.position.x, receiver.position.y - 15);
+      ctx.font = "700 11px monospace";
+      ctx.fillText(lock.symbol, 0, 7);
+
+      ctx.fillStyle = "#414a4b";
+      ctx.fillRect(-lock.size.width / 2, lock.size.height / 2 + 3, lock.size.width, 4);
+      ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff554f" : lock.requiredColor;
+      ctx.fillRect(
+        -lock.size.width / 2,
+        lock.size.height / 2 + 3,
+        lock.size.width * lock.progress,
+        4
+      );
+      ctx.restore();
+
+      ctx.fillStyle = lock.active ? "#d9ffd1" : wrongFlash ? "#ff9588" : "#d3d8d1";
+      ctx.textAlign = "center";
+      ctx.font = "700 7px monospace";
+      ctx.fillText(lock.element, lock.position.x, lock.position.y + lock.size.height / 2 + 16);
+      if (wrongFlash) {
+        ctx.fillStyle = "#ff9588";
+        ctx.fillText(`WRONG ${lock.wrongColorName}`, lock.position.x, lock.position.y - lock.size.height / 2 - 7);
+      }
     });
   }
 
@@ -2639,9 +2823,9 @@
     const stepProgress = gearStates.driverSteps / gearStates.stepsToRelease;
     const selectedMirror = getSelectedLevel2Mirror();
     ctx.fillStyle = "rgba(11,14,15,.86)";
-    ctx.fillRect(18, 18, 366, 124);
+    ctx.fillRect(18, 18, 366, 150);
     ctx.strokeStyle = "rgba(225,165,83,.68)";
-    ctx.strokeRect(18.5, 18.5, 365, 123);
+    ctx.strokeRect(18.5, 18.5, 365, 149);
     ctx.textAlign = "left";
     ctx.fillStyle = "#f0bf68";
     ctx.font = "700 10px monospace";
@@ -2651,9 +2835,9 @@
     ctx.font = "700 8px monospace";
     ctx.fillText(
       gateReleased
-        ? "OBJECTIVE / MECHANICAL LIGHT GATE RELEASED"
+        ? "OBJECTIVE / THREE ELEMENTAL LOCKS OPEN / EXIT RELEASED"
         : gearStates.mechanismUnlocked
-          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND THREE COLOR RECEIVERS"
+          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND CHARGE THREE LOCKS"
           : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
       30,
       56
@@ -2678,6 +2862,22 @@
       ctx.fillStyle = beam.routeAligned ? beam.color : "#aeb7b2";
       ctx.font = "700 8px monospace";
       ctx.fillText(`${beam.id.toUpperCase()} / ${beam.routeAligned ? "ALIGNED" : "PENDING"}`, x + 12, 120);
+    });
+    level2ElementalLockStates.forEach((lock, index) => {
+      const x = 30 + index * 112;
+      const wrongFlash = !lock.active && lock.wrongColorUntil > gameState.elapsed;
+      const status = lock.active
+        ? "OPEN"
+        : wrongFlash
+          ? `WRONG ${lock.wrongColorName}`
+          : `${Math.round(lock.progress * 100)}%`;
+      ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff9588" : "#c1c8c0";
+      ctx.font = "700 8px monospace";
+      ctx.fillText(`${lock.element} / ${status}`, x, 143);
+      ctx.fillStyle = "#394142";
+      ctx.fillRect(x, 151, 88, 4);
+      ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff554f" : lock.requiredColor;
+      ctx.fillRect(x, 151, 88 * lock.progress, 4);
     });
 
     const ringA = ringStates.rings[0];
@@ -2714,6 +2914,7 @@
       drawLevel2Mechanism(gameState.elapsed);
       drawLevel2RingMirrors();
       drawLevel2Optics(gameState.elapsed);
+      drawLevel2ElementalLocks(gameState.elapsed);
       PlayerSystem.draw(ctx, gameState.playerState);
       drawLevel2Hud();
       return;
