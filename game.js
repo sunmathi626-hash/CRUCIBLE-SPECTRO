@@ -1546,6 +1546,7 @@
             <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>WASD or arrow keys.</span></p></div>
             <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>MIRRORS</strong><span>Click to select; approach and press E to rotate 45°.</span></p></div>
             <div class="instruction-step"><span class="instruction-icon">◈</span><p><strong>FILTERS</strong><span>Click to select; approach and press E to toggle color.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>EMITTER</strong><span>Press E near the left lamp to switch the beam on or off.</span></p></div>
             <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>LOCKS</strong><span>Send red to Fire, blue to Water, yellow to Earth.</span></p></div>
           </div>
           <p class="small-note">Align all three locks to open the exit. Glowing slag is solid; heed its warning.</p>
@@ -1556,9 +1557,9 @@
         <section class="level-panel">
           <p class="panel-kicker">CHOOSE YOUR NEXT SHIFT</p>
           <div class="level-cards">
-            <button class="level-card unlocked" data-action="start" aria-label="Start Level 1, The Furnace Floor">
+            <button class="level-card unlocked" data-action="start" aria-label="Start Level 1, The Light Alignment Chamber">
               <span class="level-number">01</span><span class="level-status">● UNLOCKED</span>
-              <strong>The Furnace Floor</strong><small>Where the first sparks fly.</small><span class="card-arrow">ENTER HALL →</span>
+              <strong>The Light Alignment Chamber</strong><small>Align the beam to open the exit.</small><span class="card-arrow">ENTER HALL →</span>
             </button>
             <div class="level-card locked" aria-label="Level 2 locked">
               <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
@@ -1572,7 +1573,7 @@
         <section class="pause-panel">
           <p class="panel-kicker">SHIFT PAUSED / LEVEL 1</p>
           <h2>Light Alignment Chamber</h2>
-          <p>Your mirror and lock progress is preserved.</p>
+          <p>Resume preserves progress; restarting resets the chamber.</p>
           <div class="pause-actions">
             <button class="ui-button primary" data-action="resume">Resume <span>▶</span></button>
             <button class="ui-button" data-action="restart">Restart Level <span>↻</span></button>

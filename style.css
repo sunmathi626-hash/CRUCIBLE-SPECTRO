@@ -150,6 +150,8 @@ body {
   background: rgba(18, 21, 22, .97);
   box-shadow: 0 14px 60px rgba(0, 0, 0, .6);
   text-align: center;
+  max-height: 90%;
+  overflow-y: auto;
 }
 .pause-panel h2 { margin: 0 0 8px; font: 700 clamp(19px, 3vw, 26px) Georgia, serif; }
 .pause-panel > p:not(.panel-kicker) { margin: 0 0 18px; color: #b8b8b0; font-size: 11px; }
