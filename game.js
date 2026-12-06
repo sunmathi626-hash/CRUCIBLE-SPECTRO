@@ -225,7 +225,7 @@
       {
         id: "receiver-red",
         color: "#ff5b56",
-        position: { x: 700, y: ringBMirrorTopPosition.y + 2.5 },
+        position: { x: 700, y: ringBMirrorTopPosition.y - 2.5 },
         size: { width: 14, height: 14 },
         beamDetected: false,
         active: false
@@ -233,7 +233,7 @@
       {
         id: "receiver-blue",
         color: "#5da8ff",
-        position: { x: 760, y: ringBMirrorTopPosition.y - 2.5 },
+        position: { x: 760, y: ringBMirrorTopPosition.y + 2.5 },
         size: { width: 14, height: 14 },
         beamDetected: false,
         active: false
@@ -241,7 +241,7 @@
       {
         id: "receiver-yellow",
         color: "#ffd45b",
-        position: { x: 730, y: ringBMirrorBottomPosition.y - 1.5 },
+        position: { x: 730, y: ringBMirrorBottomPosition.y + 1.5 },
         size: { width: 14, height: 14 },
         beamDetected: false,
         active: false
@@ -933,14 +933,14 @@
         Collision.rotatedRectangleBounds(selectedMirror.position, selectedMirror.size, selectedMirror.rotation)
       );
       if (mirrorDistance > ringStates.interactionRange) {
-        return `SELECTED ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / MOVE CLOSER / E ROTATES +45°`;
+        return `SELECTED ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / MOVE CLOSER / CLICK EMPTY TO DESELECT`;
       }
       const ring = ringStates.rings.find((item) => item.id === selectedMirror.ringId);
       if (ring && Math.abs(ring.speed) > 0.01) return "WAIT FOR THE RING TO STOP / THEN E ROTATES MIRROR +45°";
       if (Math.abs(selectedMirror.targetLocalRotation - selectedMirror.localRotation) > 0.01) {
         return "MIRROR ROTATING / WAIT FOR ALIGNMENT";
       }
-      return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / RING-DRIVEN`;
+      return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / CLICK EMPTY TO DESELECT`;
     }
     if (gearStates.gateReleasedAt !== null) return "GEAR TRAIN AND LIGHT PATH ALIGNED / GATE RELEASED";
     if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
