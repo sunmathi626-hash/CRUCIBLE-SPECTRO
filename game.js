@@ -998,6 +998,17 @@
       ctx.arc(indicatorX, indicatorY, lock.active ? 3 + pulse : 2.5, 0, Math.PI * 2);
       ctx.fill();
 
+      if (lock.activatedAt !== null) {
+        const activationProgress = Math.min((time - lock.activatedAt) / 1.1, 1);
+        ctx.globalAlpha = 1 - activationProgress;
+        ctx.strokeStyle = lock.requiredColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(lock.position.x, lock.position.y, 18 + activationProgress * 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
       ctx.fillStyle = "#9ca4a2";
       [[bounds.x + 3, bounds.y + 3], [bounds.x + bounds.width - 3, bounds.y + 3],
         [bounds.x + 3, bounds.y + bounds.height - 3],
