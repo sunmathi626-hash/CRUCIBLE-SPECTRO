@@ -108,9 +108,13 @@
 
     const audio = soundSystemState.context;
     if (audio.state === "suspended") {
-      const resume = audio.resume();
-      if (resume && typeof resume.catch === "function") {
-        resume.catch((error) => console.error("Unable to resume Foundry sound effects.", error));
+      try {
+        const resume = audio.resume();
+        if (resume && typeof resume.catch === "function") {
+          resume.catch((error) => console.error("Unable to resume Foundry sound effects.", error));
+        }
+      } catch (error) {
+        console.error("Unable to resume Foundry sound effects.", error);
       }
     }
 
@@ -1314,7 +1318,7 @@
       ctx.fillStyle = selected ? "#ffe2a1" : "#a9b5b3";
       ctx.font = "700 9px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`M${index + 1}  ${mirror.rotation}°`, mirror.position.x, mirror.position.y - 16);
+      ctx.fillText(`M${index + 1}  ${mirror.targetRotation}°`, mirror.position.x, mirror.position.y - 16);
     });
   }
 
@@ -1557,7 +1561,7 @@
       const mirrorNumber = mirrorStates.indexOf(mirror) + 1;
       ctx.save();
       ctx.translate(793, 108);
-      ctx.rotate(mirror.rotation * Math.PI / 180);
+      ctx.rotate(mirror.targetRotation * Math.PI / 180);
       ctx.strokeStyle = "#d6e5e3";
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -1567,7 +1571,7 @@
       ctx.restore();
       ctx.fillStyle = "#f2eee2";
       ctx.font = "700 10px monospace";
-      ctx.fillText(`MIRROR ${mirrorNumber} / ${mirror.rotation}°`, 808, 108);
+      ctx.fillText(`MIRROR ${mirrorNumber} / ${mirror.targetRotation}°`, 808, 108);
       ctx.fillStyle = "#b9bbb3";
       ctx.font = "8px monospace";
       ctx.fillText("E ROTATES 45° WHEN NEAR", 808, 121);
