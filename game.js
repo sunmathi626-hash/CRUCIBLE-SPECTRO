@@ -1751,6 +1751,7 @@
   const gameState = {
     screen: "menu",
     pausedScreen: null,
+    level2HelpOpen: false,
     playerState,
     keys: new Set(),
     elapsed: 0,
@@ -2666,7 +2667,7 @@
     ctx.fillStyle = "#d6a75e";
     ctx.font = "700 10px monospace";
     ctx.textAlign = "left";
-    ctx.fillText("TRANSMISSION BAY / SECTOR 02", 390, 52);
+    ctx.fillText("MECHANICAL SMELTING CORE / SECTOR 02", 390, 52);
     ctx.fillStyle = "#7f8a86";
     ctx.font = "8px monospace";
     ctx.fillText("DRIVE TRAIN 07-B", 390, 65);
@@ -3092,15 +3093,17 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#f0bf68";
     ctx.font = "700 10px monospace";
-    ctx.fillText("LEVEL 2 / THE CASTING PIT", 30, 38);
+    ctx.fillText("LEVEL 2 / THE MECHANICAL SMELTING CORE", 30, 38);
     const gateReleased = gearStates.gateReleasedAt !== null;
     ctx.fillStyle = gateReleased ? "#a5df9a" : "#d6d3c9";
     ctx.font = "700 8px monospace";
     ctx.fillText(
       gateReleased
-        ? "OBJECTIVE / FOUR ELEMENTAL LOCKS OPEN / EXIT RELEASED"
+        ? "OBJECTIVE / EXIT OPEN / MOVE RIGHT"
         : gearStates.mechanismUnlocked
-          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND CHARGE FOUR LOCKS"
+          ? ringStates.lightAligned
+            ? "OBJECTIVE / HOLD ALL FOUR COLOR BEAMS ON THEIR LOCKS"
+            : "OBJECTIVE / ALIGN FOUR COLOR BEAMS WITH THE LOCKS"
           : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
       30,
       56
@@ -3152,6 +3155,12 @@
 
     const ringA = ringStates.rings[0];
     const ringB = ringStates.rings[1];
+    const driverStatus = Math.abs(driver.speed) > 0.01
+      ? "TURNING"
+      : gearStates.mechanismUnlocked ? "ALIGNED" : driver.active ? "READY" : "IDLE";
+    const drivenStatus = Math.abs(driven.speed) > 0.01
+      ? "COUNTER-TURNING"
+      : gearStates.mechanismUnlocked ? "ALIGNED" : driven.active ? "MESHED" : "IDLE";
     ctx.fillStyle = "rgba(11,14,15,.84)";
     ctx.fillRect(710, 74, 272, 140);
     ctx.strokeStyle = gearStates.synchronized ? "rgba(120,174,157,.64)" : "rgba(240,110,87,.8)";
@@ -3162,7 +3171,11 @@
     ctx.fillText(`GEAR B ↺ ${Math.round(driven.speed)}°/s / RING B ${Math.round((ringB.rotation % 360 + 360) % 360)}°`, 724, 112);
     ctx.fillStyle = "#aeb7b2";
     ctx.font = "8px monospace";
-    ctx.fillText(`RATIO ${driver.teeth}:${driven.teeth} / ${gearStates.synchronized ? "MESH OK" : "MESH ERROR"}`, 724, 130);
+    ctx.fillText(
+      `A ${driverStatus} / B ${drivenStatus} / RATIO ${driver.teeth}:${driven.teeth} / MESH ${gearStates.synchronized ? "OK" : "ERROR"}`,
+      724,
+      130
+    );
     ctx.fillText(`RING A / ${ringA.alignmentStatus}`, 724, 149);
     ctx.fillText(`RING B / ${ringB.alignmentStatus}`, 724, 165);
     ctx.fillStyle = selectedMirror ? "#ffe39b" : "#aeb7b2";
@@ -3173,6 +3186,24 @@
       724,
       187
     );
+    const mirrorBeams = selectedMirror
+      ? ringStates.beams.filter((beam) => beam.hitMirrorIds.includes(selectedMirror.id))
+      : ringStates.beams;
+    ctx.fillStyle = "#aeb7b2";
+    ctx.fillText(selectedMirror ? "MIRROR BEAMS /" : "BEAM COLORS /", 724, 202);
+    if (mirrorBeams.length) {
+      mirrorBeams.forEach((beam, index) => {
+        const x = 814 + index * 26;
+        ctx.fillStyle = beam.color;
+        ctx.beginPath();
+        ctx.arc(x + 3, 199, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(beam.id[0].toUpperCase(), x + 10, 202);
+      });
+    } else {
+      ctx.fillStyle = "#ff9588";
+      ctx.fillText("NO BEAM", 814, 202);
+    }
   }
 
   function renderGame() {
@@ -3279,13 +3310,13 @@
         </section>`;
     } else if (gameState.screen === "levels") {
       const level2Card = level2Unlocked
-        ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Casting Pit">
+        ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Mechanical Smelting Core">
             <span class="level-number">02</span><span class="level-status">● UNLOCKED</span>
-            <strong>The Casting Pit</strong><small>Drive the linked rings to route light and release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
+            <strong>The Mechanical Smelting Core</strong><small>Drive the linked rings to route light and release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
           </button>`
         : `<div class="level-card locked" aria-label="Level 2 locked">
             <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
-            <strong>The Casting Pit</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">LOCKED</span>
+            <strong>The Mechanical Smelting Core</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">LOCKED</span>
           </div>`;
       screenUi.innerHTML = `
         <section class="level-panel">
@@ -3315,8 +3346,9 @@
     } else if (gameState.screen === "level2") {
       screenUi.innerHTML = `
         <div class="game-message">
-          <span class="live-dot"></span><span>LEVEL 2 / MECHANICAL LIGHT PUZZLE</span>
+          <span class="live-dot"></span><span>LEVEL 2 / THE MECHANICAL SMELTING CORE</span>
           ${getSoundToggleMarkup()}
+          <button class="help-button" data-action="level2-help" aria-label="Level 2 instructions" title="Instructions">?</button>
           <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
           <button class="restart-button" data-action="restart-level2" aria-label="Restart Level 2" title="Restart">↻</button>
         </div>
@@ -3333,11 +3365,28 @@
         </div>`);
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateLevel2InteractionPrompt();
+      if (gameState.level2HelpOpen) {
+        screenUi.insertAdjacentHTML("beforeend", `
+          <div class="level2-help-overlay">
+            <section class="level2-help-panel" role="dialog" aria-modal="true" aria-labelledby="level2-help-title">
+              <p class="panel-kicker">LEVEL 2 / FIELD GUIDE</p>
+              <h2 id="level2-help-title">The Mechanical Smelting Core</h2>
+              <div class="instruction-list">
+                <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use WASD or the arrow keys.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">⚙</span><p><strong>DRIVE THE GEARS</strong><span>Stand near Gear A and press E. Gear A moves Ring A; Gear B counter-turns and moves Ring B. Wait for each turn to finish.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>ADJUST MIRRORS</strong><span>Click a mirror to select it, move close, then press E to rotate it 45°. The rings carry their mirrors as they turn.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>ROUTE THE BEAMS</strong><span>Guide red to Fire, blue to Water, yellow to Earth, and green to Air. Follow the colored beam and alignment indicators.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>OPEN THE EXIT</strong><span>Keep each matching beam on its lock until all four show OPEN, then move right through the gate.</span></p></div>
+              </div>
+              <p class="small-note">Tip: Select another mirror by clicking it. Click an empty spot to clear your selection.</p>
+              <button class="ui-button primary compact" data-action="close-level2-help">Back to game <span>↩</span></button>
+            </section>
+          </div>`);
     } else if (gameState.screen === "paused") {
       screenUi.innerHTML = `
         <section class="pause-panel">
           <p class="panel-kicker">SHIFT PAUSED / ${gameState.pausedScreen === "level2" ? "LEVEL 2" : "LEVEL 1"}</p>
-          <h2>${gameState.pausedScreen === "level2" ? "The Casting Pit" : "Light Alignment Chamber"}</h2>
+          <h2>${gameState.pausedScreen === "level2" ? "The Mechanical Smelting Core" : "Light Alignment Chamber"}</h2>
           <p>Resume preserves progress; restarting resets the chamber.</p>
           <div class="pause-actions">
             <button class="ui-button primary" data-action="resume">Resume <span>▶</span></button>
@@ -3387,6 +3436,7 @@
   function startLevel2() {
     gameState.screen = "level2";
     gameState.pausedScreen = null;
+    gameState.level2HelpOpen = false;
     Object.assign(playerState, createPlayerState(70, PLAY_AREA.floor - 48));
     gameState.keys.clear();
     resetLevel2Gears();
@@ -3411,6 +3461,12 @@
       gameState.screen = gameState.pausedScreen || "playing";
       gameState.pausedScreen = null;
       gameState.keys.clear();
+    } else if (action === "level2-help" && gameState.screen === "level2") {
+      gameState.level2HelpOpen = true;
+      gameState.keys.clear();
+    } else if (action === "close-level2-help") {
+      gameState.level2HelpOpen = false;
+      gameState.keys.clear();
     } else if (action === "continue-level2" || action === "level2") {
       if (!level2Unlocked) return;
       startLevel2();
@@ -3426,7 +3482,7 @@
   function gameLoop(timestamp) {
     const deltaSeconds = gameState.lastFrame ? Math.min((timestamp - gameState.lastFrame) / 1000, 0.05) : 0;
     gameState.lastFrame = timestamp;
-    if (gameState.screen !== "paused") updateGame(deltaSeconds);
+    if (gameState.screen !== "paused" && !gameState.level2HelpOpen) updateGame(deltaSeconds);
     renderGame();
     requestAnimationFrame(gameLoop);
   }
@@ -3459,6 +3515,10 @@
     canvas.style.cursor = getFilterAt(point) || getMirrorAt(point) ? "pointer" : "default";
   });
   window.addEventListener("keydown", (event) => {
+    if (gameState.level2HelpOpen && event.key !== "Escape") {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) event.preventDefault();
+      return;
+    }
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
@@ -3469,7 +3529,8 @@
       if (interacted) event.preventDefault();
     }
     if (event.key === "Escape") {
-      if (gameState.screen === "playing") handleAction("pause");
+      if (gameState.level2HelpOpen) handleAction("close-level2-help");
+      else if (gameState.screen === "playing") handleAction("pause");
       else if (gameState.screen === "level2") handleAction("pause");
       else if (gameState.screen === "paused") handleAction("resume");
       else if (gameState.screen !== "menu") handleAction("menu");

@@ -298,6 +298,16 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   cursor: pointer;
   pointer-events: auto;
 }
+.help-button {
+  width: 25px;
+  height: 25px;
+  border: 1px solid #77766c;
+  background: rgba(15, 17, 18, .76);
+  color: #f0c16f;
+  font: 700 12px Consolas, monospace;
+  cursor: pointer;
+  pointer-events: auto;
+}
 .sound-toggle {
   display: inline-grid;
   width: 25px;
@@ -317,8 +327,8 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   top: 20px;
   right: 26px;
 }
-.pause-button:hover, .restart-button:hover,
-.pause-button:focus-visible, .restart-button:focus-visible,
+.pause-button:hover, .restart-button:hover, .help-button:hover,
+.pause-button:focus-visible, .restart-button:focus-visible, .help-button:focus-visible,
 .sound-toggle:hover, .sound-toggle:focus-visible {
   border-color: #e4a957;
   background: #383b39;
@@ -387,6 +397,32 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
 }
 .keyboard-hint { display: flex; justify-content: space-between; margin: 15px 2px 0; color: #848781; font-size: 9px; letter-spacing: .035em; }
 .keyboard-hint span { color: #676b68; }
+.level2-help-overlay {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(6, 8, 9, .8);
+  pointer-events: auto;
+}
+.level2-help-panel {
+  width: min(560px, 100%);
+  max-height: 92%;
+  overflow-y: auto;
+  padding: clamp(14px, 2.8vw, 26px);
+  border: 1px solid rgba(238, 180, 94, .5);
+  background: rgba(18, 21, 22, .98);
+  box-shadow: 0 14px 60px rgba(0, 0, 0, .66);
+}
+.level2-help-panel h2 {
+  margin: 0 0 10px;
+  color: #f1e9d8;
+  font: 700 clamp(19px, 3.2vw, 25px) Georgia, serif;
+}
+.level2-help-panel .instruction-list { margin: 12px 0; }
+.level2-help-panel .ui-button { margin: 0 auto; }
 
 @media (max-width: 600px) {
   .game-shell { width: calc(100vw - 18px); margin: 12px auto; }
@@ -406,7 +442,7 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .keyboard-hint { display: block; font-size: 8px; }
   .keyboard-hint span { float: right; }
   .game-message { top: 7px; right: 7px; gap: 4px; font-size: 7px; }
-  .pause-button, .restart-button, .sound-toggle { width: 21px; height: 21px; }
+  .pause-button, .restart-button, .help-button, .sound-toggle { width: 21px; height: 21px; }
   .sound-toggle { font-size: 12px; }
   .sound-toggle-floating { top: 7px; right: 7px; }
   .pause-button { margin-left: 2px; }
