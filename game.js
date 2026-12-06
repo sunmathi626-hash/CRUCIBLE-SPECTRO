@@ -394,7 +394,7 @@
     ctx.fillRect(775, 18, 207, 34);
     ctx.fillStyle = "#c7c7bd";
     ctx.textAlign = "right";
-    ctx.fillText("MOVE  A / D  OR  ← / →", 969, 39);
+    ctx.fillText("MOVE  WASD  /  ARROWS", 969, 39);
   }
 
   function renderGame() {
@@ -444,7 +444,7 @@
           <p class="panel-kicker">OPERATING MANUAL / 001</p>
           <h2>Keep your footing.</h2>
           <p>The foundry is awake, and the molten channels are not forgiving. Walk the furnace floor and learn the halls before the next shift begins.</p>
-          <div class="key-row"><kbd>A</kbd><kbd>D</kbd><span>Move left and right</span><i>or</i><kbd>←</kbd><kbd>→</kbd></div>
+          <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move in any direction</span><i>or</i><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
           <p class="small-note">Phase 1 is a scene-setting prototype. More hazards, tools and halls are coming.</p>
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
