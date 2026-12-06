@@ -811,6 +811,10 @@
   function getLevel2InteractionInstruction() {
     if (gearStates.gateReleasedAt !== null) return "GEAR TRAIN AND LIGHT PATH ALIGNED / GATE RELEASED";
     if (!isPlayerNearDrivingGear()) return "APPROACH GEAR A / PRESS E TO DRIVE THE GEAR TRAIN";
+    const driver = getGearById("gear-a");
+    if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
+      return "GEAR TRAIN MOVING / WAIT BEFORE THE NEXT TURN";
+    }
     if (gearStates.mechanismUnlocked) return "E TURN GEAR A / AIM BOTH RING MIRRORS AT THE RECEIVER";
     return gearStates.driverSteps === 0
       ? "E ENGAGE GEAR A / GEAR B WILL TURN OPPOSITE"
@@ -1013,7 +1017,9 @@
     });
     traceLevel2LightBeam();
 
-    if (gearStates.mechanismUnlocked && ringStates.lightAligned && gearStates.gateReleasedAt === null) {
+    const ringsSettled = ringStates.rings.every((ring) => Math.abs(ring.speed) < 0.01);
+    if (gearStates.mechanismUnlocked && ringStates.lightAligned && ringsSettled &&
+        gearStates.gateReleasedAt === null) {
       gearStates.gateReleasedAt = gameState.elapsed;
       setGearFeedback("RING BEAM ALIGNED / CASTING GATE RELEASED", 4);
       playSound("door");
@@ -2313,13 +2319,13 @@
     ctx.fillRect(808, 258, 7, 174);
     ctx.fillRect(849, 258, 7, 174);
     ctx.fillRect(808, 258, 48, 7);
-    ctx.fillStyle = gearStates.mechanismUnlocked ? "#d19a50" : "#6e7775";
+    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#d19a50" : "#6e7775";
     ctx.fillRect(818, gateY, 28, 158);
     ctx.fillStyle = "#222a2b";
     for (let y = gateY + 9; y < gateY + 150; y += 22) {
       ctx.fillRect(820, y, 24, 5);
     }
-    ctx.fillStyle = gearStates.mechanismUnlocked ? "#92e29a" : "#f0784d";
+    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#92e29a" : "#f0784d";
     ctx.shadowColor = ctx.fillStyle;
     ctx.shadowBlur = 9 + Math.sin(time * 4) * 2;
     ctx.beginPath();
@@ -2329,7 +2335,7 @@
     ctx.fillStyle = "#aeb7b2";
     ctx.textAlign = "center";
     ctx.font = "700 8px monospace";
-    ctx.fillText(gearStates.mechanismUnlocked ? "RELEASED" : "LOCKED", 832, 240);
+    ctx.fillText(gearStates.gateReleasedAt !== null ? "RELEASED" : "LOCKED", 832, 240);
   }
 
   function drawLevel2Mechanism(time) {
@@ -2372,44 +2378,56 @@
     ctx.fillStyle = "#f0bf68";
     ctx.font = "700 10px monospace";
     ctx.fillText("LEVEL 2 / THE CASTING PIT", 30, 38);
-    ctx.fillStyle = gearStates.mechanismUnlocked ? "#a5df9a" : "#d6d3c9";
+    const gateReleased = gearStates.gateReleasedAt !== null;
+    ctx.fillStyle = gateReleased ? "#a5df9a" : "#d6d3c9";
     ctx.font = "700 8px monospace";
     ctx.fillText(
-      gearStates.mechanismUnlocked
-        ? "OBJECTIVE / GEAR-DRIVEN GATE RELEASED"
-        : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
+      gateReleased
+        ? "OBJECTIVE / MECHANICAL LIGHT GATE RELEASED"
+        : gearStates.mechanismUnlocked
+          ? "OBJECTIVE / AIM THE RINGS AT THE RECEIVER"
+          : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
       30,
       56
     );
     ctx.fillStyle = "#394142";
     ctx.fillRect(30, 68, 308, 7);
-    ctx.fillStyle = gearStates.mechanismUnlocked ? "#89d79b" : "#d6934d";
+    ctx.fillStyle = gateReleased ? "#89d79b" : gearStates.mechanismUnlocked ? "#d6bd78" : "#d6934d";
     ctx.fillRect(30, 68, 308 * stepProgress, 7);
     ctx.fillStyle = "#aeb7b2";
     ctx.font = "8px monospace";
     const feedback = gearStates.feedbackUntil > gameState.elapsed
       ? gearStates.feedback
-      : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
+      : ringStates.lightAligned ? "LIGHT ROUTE / RECEIVER LIT"
+        : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
     ctx.fillText(feedback, 30, 93);
 
+    const ringA = ringStates.rings[0];
+    const ringB = ringStates.rings[1];
     ctx.fillStyle = "rgba(11,14,15,.84)";
-    ctx.fillRect(720, 74, 262, 58);
+    ctx.fillRect(710, 74, 272, 108);
     ctx.strokeStyle = gearStates.synchronized ? "rgba(120,174,157,.64)" : "rgba(240,110,87,.8)";
-    ctx.strokeRect(720.5, 74.5, 261, 57);
+    ctx.strokeRect(710.5, 74.5, 271, 107);
     ctx.fillStyle = "#e2d5bd";
     ctx.font = "700 8px monospace";
-    ctx.fillText(`A  ↻ ${Math.round(driver.speed)}°/s`, 734, 94);
-    ctx.fillText(`B  ↺ ${Math.round(driven.speed)}°/s`, 850, 94);
+    ctx.fillText(`GEAR A ↻ ${Math.round(driver.speed)}°/s / RING A ${Math.round((ringA.rotation % 360 + 360) % 360)}°`, 724, 94);
+    ctx.fillText(`GEAR B ↺ ${Math.round(driven.speed)}°/s / RING B ${Math.round((ringB.rotation % 360 + 360) % 360)}°`, 724, 112);
     ctx.fillStyle = "#aeb7b2";
     ctx.font = "8px monospace";
-    ctx.fillText(`RATIO  ${driver.teeth}:${driven.teeth}  /  ${gearStates.synchronized ? "MESH OK" : "MESH ERROR"}`, 734, 116);
+    ctx.fillText(`RATIO ${driver.teeth}:${driven.teeth} / ${gearStates.synchronized ? "MESH OK" : "MESH ERROR"}`, 724, 130);
+    ctx.fillText(`RING A / ${ringA.alignmentStatus}`, 724, 149);
+    ctx.fillText(`RING B / ${ringB.alignmentStatus}`, 724, 165);
   }
 
   function renderGame() {
     if (gameState.screen === "level2" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
+      drawLevel2Rings(ringStates.beam.animationTime);
+      drawLevel2LightBeam();
       drawLevel2Mechanism(gameState.elapsed);
+      drawLevel2RingMirrors();
+      drawLevel2Optics(gameState.elapsed);
       PlayerSystem.draw(ctx, gameState.playerState);
       drawLevel2Hud();
       return;
@@ -2441,6 +2459,7 @@
     gameState.elapsed += deltaSeconds;
     if (gameState.screen === "level2") {
       updateLevel2Gears(deltaSeconds);
+      updateLevel2Rings(deltaSeconds);
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevel2CollisionRects());
       updateLevel2InteractionPrompt();
       return;
@@ -2502,7 +2521,7 @@
       const level2Card = level2Unlocked
         ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Casting Pit">
             <span class="level-number">02</span><span class="level-status">● UNLOCKED</span>
-            <strong>The Casting Pit</strong><small>Drive the connected gears to release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
+            <strong>The Casting Pit</strong><small>Drive the linked rings to route light and release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
           </button>`
         : `<div class="level-card locked" aria-label="Level 2 locked">
             <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
@@ -2536,7 +2555,7 @@
     } else if (gameState.screen === "level2") {
       screenUi.innerHTML = `
         <div class="game-message">
-          <span class="live-dot"></span><span>LEVEL 2 / GEAR TRAIN ACTIVE</span>
+          <span class="live-dot"></span><span>LEVEL 2 / MECHANICAL LIGHT PUZZLE</span>
           ${getSoundToggleMarkup()}
           <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
           <button class="restart-button" data-action="restart-level2" aria-label="Restart Level 2" title="Restart">↻</button>
