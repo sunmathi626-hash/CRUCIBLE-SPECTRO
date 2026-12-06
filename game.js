@@ -1,0 +1,414 @@
+(() => {
+  "use strict";
+
+  const WIDTH = 1000;
+  const HEIGHT = 600;
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const screenUi = document.getElementById("screen-ui");
+
+  const gameState = {
+    screen: "menu",
+    player: { x: 168, y: 440, width: 30, height: 48, speed: 3.2 },
+    keys: new Set(),
+    elapsed: 0,
+    lastFrame: 0,
+    sparks: Array.from({ length: 22 }, (_, index) => ({
+      x: (index * 173 + 71) % WIDTH,
+      y: 255 + ((index * 67) % 245),
+      phase: index * 0.73,
+      size: 1 + (index % 3) * 0.45
+    }))
+  };
+
+  function drawBackground(time) {
+    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#181c1e");
+    sky.addColorStop(0.52, "#252728");
+    sky.addColorStop(1, "#17191a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    for (let x = 0; x < WIDTH; x += 125) {
+      ctx.fillStyle = x % 250 === 0 ? "#292d2e" : "#242829";
+      ctx.fillRect(x, 105, 121, 325);
+      ctx.fillStyle = "rgba(255,255,255,.035)";
+      ctx.fillRect(x + 4, 109, 2, 315);
+      ctx.fillStyle = "rgba(0,0,0,.24)";
+      ctx.fillRect(x + 118, 105, 3, 325);
+      for (let y = 124; y < 415; y += 42) {
+        drawRivet(x + 12, y);
+        drawRivet(x + 108, y);
+      }
+    }
+
+    ctx.fillStyle = "#363b3c";
+    ctx.fillRect(0, 76, WIDTH, 28);
+    ctx.fillStyle = "#171a1b";
+    ctx.fillRect(0, 97, WIDTH, 9);
+    ctx.fillStyle = "#55595a";
+    ctx.fillRect(0, 76, WIDTH, 5);
+    for (let x = 35; x < WIDTH; x += 190) {
+      ctx.fillStyle = "#414647";
+      ctx.fillRect(x, 23, 18, 83);
+      ctx.fillStyle = "#111516";
+      ctx.fillRect(x + 5, 23, 5, 83);
+      ctx.fillStyle = "#697071";
+      ctx.fillRect(x - 5, 22, 28, 8);
+      ctx.fillRect(x - 5, 98, 28, 8);
+    }
+    drawPipe(0, 145, 1000, 16, "#4a5151");
+    drawPipe(0, 173, 1000, 8, "#343a3b");
+    drawPipe(720, 104, 14, 108, "#687071");
+    drawPipe(714, 200, 26, 10, "#343a3b");
+
+    ctx.fillStyle = "#151818";
+    ctx.fillRect(0, 222, WIDTH, 10);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 222, WIDTH, 10);
+    ctx.clip();
+    ctx.strokeStyle = "#d7892f";
+    ctx.lineWidth = 5;
+    for (let x = -20; x < WIDTH + 20; x += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x, 232);
+      ctx.lineTo(x + 10, 222);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    [78, 414, 748].forEach((x, index) => drawFurnace(x, index, time));
+    drawPipe(36, 383, 928, 15, "#3d4445");
+    [335, 669, 913].forEach((x) => {
+      ctx.fillStyle = "#1a1e1f";
+      ctx.fillRect(x, 260, 42, 64);
+      ctx.strokeStyle = "#555b5c";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, 260, 42, 64);
+      ctx.fillStyle = "#b94f2f";
+      ctx.beginPath();
+      ctx.arc(x + 21, 281, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#d5a657";
+      ctx.fillRect(x + 9, 302, 24, 3);
+    });
+
+    const floor = ctx.createLinearGradient(0, 430, 0, HEIGHT);
+    floor.addColorStop(0, "#303435");
+    floor.addColorStop(1, "#191c1d");
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 430, WIDTH, 170);
+    ctx.fillStyle = "#555b5c";
+    ctx.fillRect(0, 430, WIDTH, 6);
+    ctx.fillStyle = "#131617";
+    ctx.fillRect(0, 436, WIDTH, 7);
+    for (let x = 20; x < WIDTH; x += 74) {
+      ctx.fillStyle = "#3e4445";
+      ctx.fillRect(x, 451, 2, 120);
+      ctx.fillStyle = "#171a1b";
+      ctx.fillRect(x + 38, 451, 2, 120);
+    }
+    drawMoltenChannel(0, 566, 238, 34, time);
+    drawMoltenChannel(768, 566, 232, 34, time);
+    ctx.fillStyle = "#4c5354";
+    ctx.fillRect(0, 558, WIDTH, 8);
+    ctx.fillStyle = "#151819";
+    ctx.fillRect(0, 552, WIDTH, 5);
+
+    gameState.sparks.forEach((spark) => {
+      const pulse = (Math.sin(time * 1.8 + spark.phase) + 1) / 2;
+      ctx.globalAlpha = 0.2 + pulse * 0.65;
+      ctx.fillStyle = pulse > 0.72 ? "#ffe39b" : "#ef8b3c";
+      ctx.beginPath();
+      ctx.arc(spark.x + Math.sin(time + spark.phase) * 6, spark.y, spark.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawRivet(x, y) {
+    ctx.fillStyle = "#171b1c";
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#707677";
+    ctx.beginPath();
+    ctx.arc(x - 1, y - 1, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPipe(x, y, width, height, color) {
+    ctx.fillStyle = "#15191a";
+    ctx.fillRect(x, y + height - 3, width, 6);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "rgba(255,255,255,.14)";
+    ctx.fillRect(x, y + 2, width, 2);
+    const vertical = height > width;
+    for (let offset = vertical ? 18 : 54; offset < (vertical ? height : width); offset += vertical ? 44 : 150) {
+      ctx.fillStyle = "#252a2b";
+      if (vertical) ctx.fillRect(x - 3, y + offset, width + 6, 5);
+      else ctx.fillRect(x + offset, y - 3, 7, height + 6);
+    }
+  }
+
+  function drawFurnace(x, index, time) {
+    const glow = 0.75 + Math.sin(time * 2.4 + index) * 0.08;
+    ctx.save();
+    ctx.shadowColor = "#ff6726";
+    ctx.shadowBlur = 32 * glow;
+    const light = ctx.createRadialGradient(x + 104, 345, 10, x + 104, 345, 118);
+    light.addColorStop(0, "rgba(255,113,36,.27)");
+    light.addColorStop(1, "rgba(255,83,22,0)");
+    ctx.fillStyle = light;
+    ctx.fillRect(x - 8, 226, 225, 209);
+    ctx.restore();
+
+    ctx.fillStyle = "#171a1b";
+    ctx.fillRect(x, 247, 208, 183);
+    ctx.fillStyle = "#51595a";
+    ctx.fillRect(x + 5, 252, 198, 169);
+    ctx.fillStyle = "#262b2c";
+    ctx.fillRect(x + 14, 261, 180, 151);
+    ctx.fillStyle = "#111516";
+    ctx.fillRect(x + 26, 275, 156, 125);
+    ctx.strokeStyle = "#687071";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x + 8, 255, 192, 162);
+
+    const fire = ctx.createLinearGradient(0, 295, 0, 400);
+    fire.addColorStop(0, "#ffd469");
+    fire.addColorStop(0.35, "#ff892f");
+    fire.addColorStop(1, "#a82e1c");
+    ctx.fillStyle = fire;
+    ctx.beginPath();
+    ctx.moveTo(x + 32, 396);
+    ctx.bezierCurveTo(x + 40, 353, x + 66, 371, x + 73, 321);
+    ctx.bezierCurveTo(x + 104, 347, x + 107, 310, x + 128, 292);
+    ctx.bezierCurveTo(x + 145, 344, x + 174, 337, x + 178, 396);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,226,137,.8)";
+    ctx.beginPath();
+    ctx.ellipse(x + 105, 392, 64, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#272c2d";
+    ctx.fillRect(x + 76, 222, 56, 24);
+    ctx.fillStyle = "#60696a";
+    ctx.fillRect(x + 82, 218, 44, 8);
+    ctx.fillStyle = "#e9ab4e";
+    ctx.font = "700 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`F-${index + 1}`, x + 104, 243);
+    for (let bolt = 0; bolt < 3; bolt += 1) {
+      drawRivet(x + 20 + bolt * 84, 267);
+      drawRivet(x + 20 + bolt * 84, 406);
+    }
+    ctx.fillStyle = "#d34a2b";
+    ctx.fillRect(x + 189, 282, 5, 20);
+  }
+
+  function drawMoltenChannel(x, y, width, height, time) {
+    ctx.fillStyle = "#101415";
+    ctx.fillRect(x, y, width, height);
+    const lava = ctx.createLinearGradient(0, y, 0, y + height);
+    lava.addColorStop(0, "#ffb642");
+    lava.addColorStop(0.2, "#f66b28");
+    lava.addColorStop(1, "#a62e20");
+    ctx.fillStyle = lava;
+    ctx.fillRect(x + 7, y + 7, width - 14, height - 7);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = "#ffe09a";
+    for (let i = 0; i < 5; i += 1) {
+      const rippleX = x + 14 + ((i * 43 + time * 18) % Math.max(width - 30, 1));
+      ctx.fillRect(rippleX, y + 10 + (i % 2) * 6, 15 + (i % 3) * 5, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPlayer() {
+    const { x, y, width, height } = gameState.player;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#101415";
+    ctx.fillRect(3, height - 9, 10, 9);
+    ctx.fillRect(width - 13, height - 9, 10, 9);
+    ctx.fillStyle = "#d7d1bd";
+    ctx.fillRect(2, 16, width - 4, height - 25);
+    ctx.fillStyle = "#8c4930";
+    ctx.fillRect(3, 24, width - 6, 12);
+    ctx.fillStyle = "#e7a847";
+    ctx.fillRect(4, 7, width - 8, 13);
+    ctx.fillStyle = "#242728";
+    ctx.fillRect(6, 3, width - 12, 9);
+    ctx.fillStyle = "#f4d276";
+    ctx.fillRect(width - 11, 12, 4, 3);
+    ctx.fillStyle = "#757c78";
+    ctx.fillRect(0, 24, 4, 13);
+    ctx.fillRect(width - 4, 24, 4, 13);
+    ctx.restore();
+  }
+
+  function drawSceneTitle(title, subtitle) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,.44)";
+    ctx.fillRect(0, 0, WIDTH, 86);
+    ctx.fillStyle = "#f4c16a";
+    ctx.font = "800 11px monospace";
+    ctx.letterSpacing = "4px";
+    ctx.fillText("THE ASHEN WORKS  /  SECTOR 09", WIDTH / 2, 25);
+    ctx.letterSpacing = "0px";
+    ctx.fillStyle = "#f3eee1";
+    ctx.font = "700 29px Georgia, serif";
+    ctx.fillText(title, WIDTH / 2, 58);
+    if (subtitle) {
+      ctx.fillStyle = "#bdc0b9";
+      ctx.font = "12px monospace";
+      ctx.fillText(subtitle, WIDTH / 2, 78);
+    }
+  }
+
+  function drawHud() {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(11,14,15,.8)";
+    ctx.fillRect(18, 18, 218, 49);
+    ctx.strokeStyle = "rgba(236,174,82,.6)";
+    ctx.strokeRect(18.5, 18.5, 217, 48);
+    ctx.fillStyle = "#f0bf68";
+    ctx.font = "700 11px monospace";
+    ctx.fillText("LEVEL 01   /   THE FURNACE FLOOR", 30, 38);
+    ctx.fillStyle = "#d6d3c9";
+    ctx.font = "10px monospace";
+    ctx.fillText("HEAT", 30, 56);
+    ctx.fillStyle = "#3d4140";
+    ctx.fillRect(71, 48, 96, 9);
+    ctx.fillStyle = "#dc7832";
+    ctx.fillRect(73, 50, 59, 5);
+    ctx.fillStyle = "#d6d3c9";
+    ctx.fillText("SCRAP  00", 180, 56);
+    ctx.fillStyle = "rgba(11,14,15,.76)";
+    ctx.fillRect(775, 18, 207, 34);
+    ctx.fillStyle = "#c7c7bd";
+    ctx.textAlign = "right";
+    ctx.fillText("MOVE  A / D  OR  ← / →", 969, 39);
+  }
+
+  function renderGame() {
+    drawBackground(gameState.elapsed);
+    if (gameState.screen === "menu") {
+      drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
+      drawPlayer();
+    } else if (gameState.screen === "instructions") {
+      drawSceneTitle("FIELD NOTES", "A few things to know before entering the works");
+      drawPlayer();
+    } else if (gameState.screen === "levels") {
+      drawSceneTitle("SELECT A SECTOR", "The foundry opens one hall at a time");
+      drawPlayer();
+    } else {
+      drawHud();
+      drawPlayer();
+    }
+  }
+
+  function updateGame(deltaSeconds) {
+    gameState.elapsed += deltaSeconds;
+    if (gameState.screen !== "playing") return;
+    const { player, keys } = gameState;
+    const direction = Number(keys.has("ArrowRight") || keys.has("d")) -
+      Number(keys.has("ArrowLeft") || keys.has("a"));
+    player.x = Math.max(28, Math.min(WIDTH - player.width - 28, player.x + direction * player.speed * deltaSeconds * 60));
+  }
+
+  function renderOverlay() {
+    screenUi.replaceChildren();
+    screenUi.className = `screen-ui screen-${gameState.screen}`;
+    if (gameState.screen === "menu") {
+      screenUi.innerHTML = `
+        <div class="menu-panel">
+          <div class="eyebrow"><span></span> PHASE 01 &nbsp;·&nbsp; THE FIRST SHIFT <span></span></div>
+          <p class="menu-copy">Deep beneath the old city, the furnaces still burn.</p>
+          <div class="menu-actions">
+            <button class="ui-button primary" data-action="start">Start Game <span>→</span></button>
+            <button class="ui-button" data-action="instructions">Instructions <span>＋</span></button>
+            <button class="ui-button" data-action="levels">Level Selection <span>01 / 02</span></button>
+          </div>
+          <div class="menu-foot"><span>▲</span> A NEW SHIFT AWAITS <span>▲</span></div>
+        </div>`;
+    } else if (gameState.screen === "instructions") {
+      screenUi.innerHTML = `
+        <section class="info-panel">
+          <p class="panel-kicker">OPERATING MANUAL / 001</p>
+          <h2>Keep your footing.</h2>
+          <p>The foundry is awake, and the molten channels are not forgiving. Walk the furnace floor and learn the halls before the next shift begins.</p>
+          <div class="key-row"><kbd>A</kbd><kbd>D</kbd><span>Move left and right</span><i>or</i><kbd>←</kbd><kbd>→</kbd></div>
+          <p class="small-note">Phase 1 is a scene-setting prototype. More hazards, tools and halls are coming.</p>
+          <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
+        </section>`;
+    } else if (gameState.screen === "levels") {
+      screenUi.innerHTML = `
+        <section class="level-panel">
+          <p class="panel-kicker">CHOOSE YOUR NEXT SHIFT</p>
+          <div class="level-cards">
+            <button class="level-card unlocked" data-action="start" aria-label="Start Level 1, The Furnace Floor">
+              <span class="level-number">01</span><span class="level-status">● UNLOCKED</span>
+              <strong>The Furnace Floor</strong><small>Where the first sparks fly.</small><span class="card-arrow">ENTER HALL →</span>
+            </button>
+            <div class="level-card locked" aria-label="Level 2 locked">
+              <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
+              <strong>The Casting Pit</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">COMING SOON</span>
+            </div>
+          </div>
+          <button class="ui-button compact" data-action="back">Back to Menu <span>↩</span></button>
+        </section>`;
+    } else {
+      screenUi.innerHTML = `
+        <div class="game-message">
+          <span class="live-dot"></span> SHIFT IN PROGRESS
+          <button class="pause-button" data-action="menu" aria-label="Return to menu">Ⅱ</button>
+        </div>
+        <div class="game-bottom-note">A / D &nbsp; OR &nbsp; ← / → &nbsp; TO WALK</div>`;
+    }
+  }
+
+  function handleAction(action) {
+    if (action === "start") {
+      gameState.screen = "playing";
+      gameState.player.x = 168;
+      gameState.player.y = 440;
+    } else if (action === "instructions" || action === "levels") {
+      gameState.screen = action;
+    } else if (action === "back" || action === "menu") {
+      gameState.screen = "menu";
+    }
+    renderOverlay();
+  }
+
+  function gameLoop(timestamp) {
+    const deltaSeconds = gameState.lastFrame ? Math.min((timestamp - gameState.lastFrame) / 1000, 0.05) : 0;
+    gameState.lastFrame = timestamp;
+    updateGame(deltaSeconds);
+    renderGame();
+    requestAnimationFrame(gameLoop);
+  }
+
+  screenUi.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (button) handleAction(button.dataset.action);
+  });
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    gameState.keys.add(key);
+    if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if (event.key === "Escape" && gameState.screen !== "menu") handleAction("menu");
+  });
+  window.addEventListener("keyup", (event) => {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    gameState.keys.delete(key);
+  });
+  window.addEventListener("blur", () => gameState.keys.clear());
+
+  renderOverlay();
+  requestAnimationFrame(gameLoop);
+})();
