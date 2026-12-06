@@ -3118,13 +3118,20 @@
     ctx.fillText(feedback, 30, 93);
     ringStates.beams.forEach((beam, index) => {
       const x = 30 + index * 82;
-      ctx.fillStyle = beam.routeAligned ? beam.color : "#68716f";
+      const beamStatus = {
+        ALIGNED: "ALIGNED",
+        "WRONG ROUTE": "WRONG",
+        REFLECTING: "REFLECT",
+        WAITING: "WAITING",
+        OFF: "OFF"
+      }[beam.status] || "WAITING";
+      ctx.fillStyle = beam.color;
       ctx.beginPath();
       ctx.arc(x + 4, 117, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = beam.routeAligned ? beam.color : "#aeb7b2";
+      ctx.fillStyle = beam.routeAligned ? beam.color : beam.status === "WRONG ROUTE" ? "#ff9588" : "#aeb7b2";
       ctx.font = "700 8px monospace";
-      ctx.fillText(`${beam.id.toUpperCase()} / ${beam.routeAligned ? "ALIGNED" : "PENDING"}`, x + 12, 120);
+      ctx.fillText(`${beam.id.toUpperCase()} / ${beamStatus}`, x + 12, 120);
     });
     level2ElementalLockStates.forEach((lock, index) => {
       const x = 30 + index * 82;
