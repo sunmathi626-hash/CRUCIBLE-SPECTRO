@@ -53,9 +53,9 @@
     { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null }
   ];
   const slagObstacleStates = [
-    { id: "slag-1", x: 540, y: 410, width: 26, height: 20, active: true },
-    { id: "slag-2", x: 576, y: 410, width: 26, height: 20, active: true },
-    { id: "slag-3", x: 820, y: 410, width: 30, height: 20, active: true }
+    { id: "slag-1", x: 180, y: 410, width: 26, height: 20, active: true },
+    { id: "slag-2", x: 400, y: 410, width: 26, height: 20, active: true },
+    { id: "slag-3", x: 700, y: 410, width: 30, height: 20, active: true }
   ];
   const slagSystemState = {
     nearbyObstacleId: null,
