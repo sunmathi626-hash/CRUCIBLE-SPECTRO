@@ -3578,4 +3578,4 @@
 
   renderOverlay();
   requestAnimationFrame(gameLoop);
-})();
+}();
