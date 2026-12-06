@@ -67,6 +67,73 @@
     { id: "slag-2", x: 400, y: 418, width: 26, height: 12, active: true },
     { id: "slag-3", x: 700, y: 418, width: 30, height: 12, active: true }
   ];
+  const LEVEL2_SLAG_WARNING_DISTANCE = 54;
+  const level2SlagObstacleStates = [
+    {
+      id: "level2-slag-1",
+      name: "SLAG A",
+      x: 130,
+      y: 355,
+      width: 32,
+      height: 14,
+      initialPosition: { x: 130, y: 355 },
+      active: true,
+      axis: "x",
+      minPosition: 130,
+      maxPosition: 260,
+      speed: 42,
+      direction: 1,
+      initialDirection: 1,
+      phase: "warning",
+      warningRemaining: 0.65,
+      initialWarning: 0.65,
+      warningDuration: 0.85,
+      animationPhase: 0.2
+    },
+    {
+      id: "level2-slag-2",
+      name: "SLAG B",
+      x: 520,
+      y: 244,
+      width: 24,
+      height: 18,
+      initialPosition: { x: 520, y: 244 },
+      active: true,
+      axis: "y",
+      minPosition: 244,
+      maxPosition: 282,
+      speed: 34,
+      direction: 1,
+      initialDirection: 1,
+      phase: "warning",
+      warningRemaining: 1.2,
+      initialWarning: 1.2,
+      warningDuration: 0.8,
+      animationPhase: 1.7
+    },
+    {
+      id: "level2-slag-3",
+      name: "SLAG C",
+      x: 560,
+      y: 399,
+      width: 34,
+      height: 14,
+      initialPosition: { x: 560, y: 399 },
+      active: true,
+      axis: "x",
+      minPosition: 560,
+      maxPosition: 630,
+      speed: 48,
+      direction: 1,
+      initialDirection: 1,
+      phase: "warning",
+      warningRemaining: 1.75,
+      initialWarning: 1.75,
+      warningDuration: 0.95,
+      animationPhase: 3.2
+    }
+  ];
+  const level2SlagSystemState = { nearbyObstacleId: null };
   const slagSystemState = {
     nearbyObstacleId: null,
     resetNoticeUntil: 0,
@@ -568,6 +635,7 @@
     const solids = [
       { x: 0, y: PLAY_AREA.floor, width: WIDTH, height: HEIGHT - PLAY_AREA.floor },
       ...gearStates.gears.map(getGearBounds),
+      ...level2SlagObstacleStates.filter((obstacle) => obstacle.active),
       ...getRingMirrorWorldStates()
         .filter((mirror) => mirror.active)
         .map((mirror) => Collision.rotatedRectangleBounds(
@@ -634,6 +702,17 @@
         mirror.beamDetected = false;
       });
     });
+  }
+
+  function resetLevel2SlagObstacles() {
+    level2SlagObstacleStates.forEach((obstacle) => {
+      obstacle.x = obstacle.initialPosition.x;
+      obstacle.y = obstacle.initialPosition.y;
+      obstacle.direction = obstacle.initialDirection;
+      obstacle.phase = "warning";
+      obstacle.warningRemaining = obstacle.initialWarning;
+    });
+    level2SlagSystemState.nearbyObstacleId = null;
   }
 
   function setGearFeedback(message, duration = 2.4) {
@@ -1485,6 +1564,67 @@
     })).filter((entry) => entry.obstacle.active && entry.distance <= SLAG_WARNING_DISTANCE);
     nearby.sort((first, second) => first.distance - second.distance);
     slagSystemState.nearbyObstacleId = nearby.length ? nearby[0].obstacle.id : null;
+  }
+
+  function updateLevel2SlagObstacles(deltaSeconds) {
+    level2SlagObstacleStates.forEach((obstacle) => {
+      if (!obstacle.active) return;
+      if (obstacle.phase === "warning") {
+        obstacle.warningRemaining = Math.max(0, obstacle.warningRemaining - deltaSeconds);
+        if (obstacle.warningRemaining === 0) obstacle.phase = "moving";
+        return;
+      }
+
+      const currentPosition = obstacle[obstacle.axis];
+      const proposedPosition = Math.max(
+        obstacle.minPosition,
+        Math.min(
+          obstacle.maxPosition,
+          currentPosition + obstacle.direction * obstacle.speed * deltaSeconds
+        )
+      );
+      const nextBounds = {
+        x: obstacle.x,
+        y: obstacle.y,
+        width: obstacle.width,
+        height: obstacle.height
+      };
+      nextBounds[obstacle.axis] = proposedPosition;
+
+      if (Collision.rectanglesOverlap(playerState, nextBounds)) {
+        obstacle.direction *= -1;
+        obstacle.phase = "warning";
+        obstacle.warningRemaining = obstacle.warningDuration;
+        return;
+      }
+
+      obstacle[obstacle.axis] = proposedPosition;
+      const reachedEndpoint = obstacle.direction > 0
+        ? proposedPosition >= obstacle.maxPosition
+        : proposedPosition <= obstacle.minPosition;
+      if (reachedEndpoint) {
+        obstacle.direction *= -1;
+        obstacle.phase = "warning";
+        obstacle.warningRemaining = obstacle.warningDuration;
+      }
+    });
+  }
+
+  function updateLevel2SlagAwareness() {
+    const playerBounds = {
+      x: playerState.x,
+      y: playerState.y,
+      width: playerState.width,
+      height: playerState.height
+    };
+    const nearby = level2SlagObstacleStates.map((obstacle) => ({
+      obstacle,
+      distance: Collision.rectangleDistance(playerBounds, obstacle)
+    })).filter((entry) =>
+      entry.obstacle.active && entry.distance <= LEVEL2_SLAG_WARNING_DISTANCE
+    );
+    nearby.sort((first, second) => first.distance - second.distance);
+    level2SlagSystemState.nearbyObstacleId = nearby.length ? nearby[0].obstacle.id : null;
   }
 
   function getCollisionSide(player, solid, axis, amount, alreadyOverlapping) {
@@ -2532,6 +2672,75 @@
     ctx.fillText("DRIVE TRAIN 07-B", 390, 65);
   }
 
+  function drawLevel2SlagObstacles(time) {
+    level2SlagObstacleStates.forEach((obstacle) => {
+      if (!obstacle.active) return;
+      const pulse = (Math.sin(time * 5 + obstacle.animationPhase) + 1) / 2;
+      const isWarning = obstacle.phase === "warning";
+      const playerIsNear = level2SlagSystemState.nearbyObstacleId === obstacle.id;
+      ctx.save();
+      ctx.strokeStyle = "rgba(151,103,63,.38)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 7]);
+      ctx.beginPath();
+      if (obstacle.axis === "x") {
+        const centerY = obstacle.y + obstacle.height / 2;
+        ctx.moveTo(obstacle.minPosition, centerY);
+        ctx.lineTo(obstacle.maxPosition + obstacle.width, centerY);
+      } else {
+        const centerX = obstacle.x + obstacle.width / 2;
+        ctx.moveTo(centerX, obstacle.minPosition);
+        ctx.lineTo(centerX, obstacle.maxPosition + obstacle.height);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.shadowColor = isWarning ? "#ffd078" : "#ff7135";
+      ctx.shadowBlur = 7 + pulse * 7;
+      ctx.fillStyle = "#252522";
+      ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      ctx.fillStyle = "#403d36";
+      ctx.fillRect(
+        obstacle.x + obstacle.width * 0.18,
+        obstacle.y + obstacle.height * 0.2,
+        obstacle.width * 0.28,
+        obstacle.height * 0.3
+      );
+      ctx.fillRect(
+        obstacle.x + obstacle.width * 0.58,
+        obstacle.y + obstacle.height * 0.5,
+        obstacle.width * 0.22,
+        obstacle.height * 0.27
+      );
+      ctx.strokeStyle = isWarning ? "#ffd078" : "#e56d3a";
+      ctx.lineWidth = isWarning ? 2 : 1.5;
+      ctx.strokeRect(obstacle.x + 0.5, obstacle.y + 0.5, obstacle.width - 1, obstacle.height - 1);
+      ctx.fillStyle = isWarning ? "#ffd078" : "#f28a45";
+      ctx.globalAlpha = 0.65 + pulse * 0.35;
+      ctx.fillRect(obstacle.x + 3, obstacle.y + obstacle.height - 3, obstacle.width - 6, 2);
+      ctx.restore();
+
+      if (isWarning || playerIsNear) {
+        const arrow = obstacle.axis === "x"
+          ? obstacle.direction > 0 ? "→" : "←"
+          : obstacle.direction > 0 ? "↓" : "↑";
+        const indicator = isWarning
+          ? `! ${arrow} ${obstacle.warningRemaining.toFixed(1)}s`
+          : `! ${obstacle.name}`;
+        ctx.fillStyle = isWarning
+          ? `rgba(255,203,112,${0.65 + pulse * 0.35})`
+          : "#ffae6b";
+        ctx.textAlign = obstacle.axis === "x" ? "center" : "left";
+        ctx.font = "700 8px monospace";
+        ctx.fillText(
+          indicator,
+          obstacle.axis === "x" ? obstacle.x + obstacle.width / 2 : obstacle.x + obstacle.width + 5,
+          obstacle.axis === "x" ? obstacle.y - 6 : obstacle.y + obstacle.height / 2 + 3
+        );
+      }
+    });
+  }
+
   function drawLevel2Rings(time) {
     ringStates.rings.forEach((ring, index) => {
       const color = index === 0 ? "#e8a653" : "#7adbe2";
@@ -2963,6 +3172,7 @@
     if (gameState.screen === "level2" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
+        drawLevel2SlagObstacles(gameState.elapsed);
       drawLevel2Rings(ringStates.animationTime);
       drawLevel2ElementalLocks(gameState.elapsed);
       drawLevel2LightBeam();
@@ -3001,7 +3211,9 @@
     if (gameState.screen === "level2") {
       updateLevel2Gears(deltaSeconds);
       updateLevel2Rings(deltaSeconds);
+      updateLevel2SlagObstacles(deltaSeconds);
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevel2CollisionRects());
+      updateLevel2SlagAwareness();
       updateLevel2InteractionPrompt();
       return;
     }
@@ -3171,6 +3383,7 @@
     Object.assign(playerState, createPlayerState(70, PLAY_AREA.floor - 48));
     gameState.keys.clear();
     resetLevel2Gears();
+    resetLevel2SlagObstacles();
   }
 
   function handleAction(action) {
