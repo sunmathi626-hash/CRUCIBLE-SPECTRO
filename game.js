@@ -1105,6 +1105,11 @@
       ctx.save();
       ctx.shadowColor = "#ff7135";
       ctx.shadowBlur = 7 + pulse * 8;
+      ctx.fillStyle = "#222523";
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeStyle = `rgba(255,119,51,${0.68 + pulse * 0.3})`;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
       ctx.beginPath();
       ctx.moveTo(x + 1, y + height);
       ctx.lineTo(x + 1, y + height * 0.53);
@@ -1116,10 +1121,10 @@
       ctx.lineTo(x + width - 1, y + height * 0.43);
       ctx.lineTo(x + width - 1, y + height);
       ctx.closePath();
-      ctx.fillStyle = "#222523";
+      ctx.fillStyle = "#252724";
       ctx.fill();
-      ctx.strokeStyle = `rgba(255,119,51,${0.68 + pulse * 0.3})`;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(255,119,51,${0.48 + pulse * 0.3})`;
+      ctx.lineWidth = 1;
       ctx.stroke();
 
       ctx.shadowBlur = 0;
@@ -1159,7 +1164,7 @@
     ctx.font = "700 9px monospace";
     ctx.textAlign = "center";
     ctx.fillText(
-      resetVisible ? "SLAG CONTACT / MOVEMENT RESET" : "CAUTION / COOLING SLAG NEARBY",
+      resetVisible ? "SLAG CONTACT / POSITION RESTORED" : "CAUTION / COOLING SLAG NEARBY",
       WIDTH / 2,
       39
     );
