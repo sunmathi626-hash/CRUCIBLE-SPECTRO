@@ -14,12 +14,13 @@
   const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 232, floor: 430 };
   const FURNACE_POSITIONS = [52, 330, 608];
   const FURNACE_Y = 187;
+  const EXIT_DOOR_BOUNDS = { x: 858, y: 247, width: 96, height: 183 };
   const LEVEL_SOLIDS = [
     { x: 0, y: 430, width: WIDTH, height: HEIGHT - 430 },
     ...FURNACE_POSITIONS.map((x) => ({ x, y: FURNACE_Y, width: 208, height: 183 })),
     { x: 72, y: 346, width: 50, height: 12 },
     { x: 554, y: 346, width: 50, height: 12 },
-    { x: 858, y: 247, width: 96, height: 183 }
+    EXIT_DOOR_BOUNDS
   ];
   const lightBeamStates = {
     position: { x: LIGHT_EMITTER.x + LIGHT_EMITTER.width, y: LIGHT_EMITTER.y + 18 },
@@ -44,6 +45,11 @@
     { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: true, beamDetected: false }
   ];
   const filterSystemState = { selectedFilterId: null, interactionRange: 72 };
+  const securityLockStates = [
+    { id: "fire-lock", name: "FIRE", position: { x: 210, y: 394 }, size: { width: 32, height: 32 }, orientation: "horizontal", requiredColor: "#ff5158", active: false, beamDetected: false, activatedAt: null },
+    { id: "water-lock", name: "WATER", position: { x: 280, y: 314 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#55a9ff", active: false, beamDetected: false, activatedAt: null },
+    { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, activatedAt: null }
+  ];
   let emitterInstructionElement = null;
 
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
@@ -92,7 +98,25 @@
   }
 
   function getLevelCollisionRects() {
-    return LEVEL_SOLIDS.concat(mirrorStates.map(getMirrorBounds));
+    return getEnvironmentSolids().concat(mirrorStates.map(getMirrorBounds));
+  }
+
+  function getEnvironmentSolids() {
+    return isExitUnlocked()
+      ? LEVEL_SOLIDS.filter((solid) => solid !== EXIT_DOOR_BOUNDS)
+      : LEVEL_SOLIDS;
+  }
+
+  function isExitUnlocked() {
+    return securityLockStates.every((lock) => lock.active);
+  }
+
+  function resetSecurityLocks() {
+    securityLockStates.forEach((lock) => {
+      lock.active = false;
+      lock.beamDetected = false;
+      lock.activatedAt = null;
+    });
   }
 
   function getNearbyMirrorEntry() {
@@ -277,7 +301,7 @@
       let nearestDistance = Math.min(remaining, getRayBoundaryDistance(origin, direction));
       let hitMirror = null;
       let hitFilter = null;
-      for (const solid of LEVEL_SOLIDS) {
+      for (const solid of getEnvironmentSolids()) {
         const distance = rayRectangleDistance(origin, direction, solid);
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
@@ -353,6 +377,31 @@
     if (length <= 1e-5) return false;
     const direction = { x: deltaX / length, y: deltaY / length };
     return rayRectangleDistance(segment.start, direction, expanded) <= length + 1e-5;
+  }
+
+  function getSecurityLockBounds(lock) {
+    return {
+      x: lock.position.x - lock.size.width / 2,
+      y: lock.position.y - lock.size.height / 2,
+      width: lock.size.width,
+      height: lock.size.height
+    };
+  }
+
+  function updateSecurityLocks() {
+    securityLockStates.forEach((lock) => {
+      const beamDetected = gameState.screen === "playing" &&
+        lightBeamStates.active &&
+        lightBeamStates.segments.some((segment) =>
+          segment.color.toLowerCase() === lock.requiredColor &&
+          segmentIntersectsRectangle(segment, getSecurityLockBounds(lock), lightBeamStates.thickness)
+        );
+      lock.beamDetected = beamDetected;
+      if (beamDetected && !lock.active) {
+        lock.active = true;
+        lock.activatedAt = gameState.elapsed;
+      }
+    });
   }
 
   function isPlayerInLightBeam() {
@@ -917,6 +966,59 @@
     });
   }
 
+  function drawSecurityLocks(time) {
+    securityLockStates.forEach((lock, index) => {
+      const bounds = getSecurityLockBounds(lock);
+      const pulse = (Math.sin(time * 6 + index * 1.7) + 1) / 2;
+      const energized = lock.active || lock.beamDetected;
+      const indicatorX = lock.orientation === "horizontal"
+        ? lock.position.x
+        : bounds.x + bounds.width - 3;
+      const indicatorY = lock.orientation === "horizontal"
+        ? bounds.y + 3
+        : lock.position.y;
+
+      ctx.save();
+      ctx.shadowColor = lock.requiredColor;
+      ctx.shadowBlur = energized ? 12 + pulse * 14 : 2;
+      ctx.fillStyle = "#14191a";
+      ctx.fillRect(bounds.x, bounds.y, bounds.width, 5);
+      ctx.fillRect(bounds.x, bounds.y + bounds.height - 5, bounds.width, 5);
+      ctx.fillRect(bounds.x, bounds.y + 5, 5, bounds.height - 10);
+      ctx.fillRect(bounds.x + bounds.width - 5, bounds.y + 5, 5, bounds.height - 10);
+      ctx.strokeStyle = energized ? lock.requiredColor : "#707777";
+      ctx.lineWidth = energized ? 2 : 1;
+      ctx.strokeRect(bounds.x + 0.5, bounds.y + 0.5, bounds.width - 1, bounds.height - 1);
+      ctx.strokeStyle = energized ? lock.requiredColor : "#394142";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bounds.x + 9, bounds.y + 9, bounds.width - 18, bounds.height - 18);
+
+      ctx.fillStyle = lock.active ? lock.requiredColor : lock.beamDetected ? "#fff2d6" : "#404849";
+      ctx.beginPath();
+      ctx.arc(indicatorX, indicatorY, lock.active ? 3 + pulse : 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#9ca4a2";
+      [[bounds.x + 3, bounds.y + 3], [bounds.x + bounds.width - 3, bounds.y + 3],
+        [bounds.x + 3, bounds.y + bounds.height - 3],
+        [bounds.x + bounds.width - 3, bounds.y + bounds.height - 3]].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 1, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      ctx.fillStyle = lock.active ? lock.requiredColor : "#aeb4b1";
+      ctx.font = "700 7px monospace";
+      ctx.textAlign = lock.orientation === "horizontal" ? "center" : "left";
+      ctx.fillText(
+        lock.name,
+        lock.orientation === "horizontal" ? lock.position.x : bounds.x + bounds.width + 5,
+        lock.orientation === "horizontal" ? bounds.y + bounds.height + 9 : lock.position.y + 3
+      );
+    });
+  }
+
   function drawMirrors(time) {
     mirrorStates.forEach((mirror, index) => {
       const selected = mirror.id === mirrorSystemState.selectedMirrorId;
@@ -967,6 +1069,7 @@
 
   function drawExitDoor(x, y, time) {
     const warning = (Math.sin(time * 3.2) + 1) / 2;
+    const unlocked = isExitUnlocked();
     ctx.fillStyle = "#101415";
     ctx.fillRect(x - 8, y - 8, 112, 199);
     ctx.fillStyle = "#4a5050";
@@ -976,33 +1079,51 @@
     ctx.strokeStyle = "#737979";
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 8, y + 8, 80, 169);
-    ctx.fillStyle = "#333a3a";
-    ctx.fillRect(x + 16, y + 16, 64, 152);
-    for (let bar = 0; bar < 5; bar += 1) {
-      ctx.fillStyle = bar % 2 === 0 ? "#424949" : "#353b3c";
-      ctx.fillRect(x + 19, y + 19 + bar * 28, 58, 24);
-      ctx.fillStyle = "rgba(255,255,255,.08)";
-      ctx.fillRect(x + 20, y + 20 + bar * 28, 56, 2);
+    if (unlocked) {
+      const portal = ctx.createLinearGradient(x + 16, y + 16, x + 80, y + 168);
+      portal.addColorStop(0, "#392f27");
+      portal.addColorStop(0.5, "#101c1b");
+      portal.addColorStop(1, "#243b38");
+      ctx.fillStyle = portal;
+      ctx.fillRect(x + 16, y + 16, 64, 152);
+      ctx.fillStyle = "rgba(255,218,139,.24)";
+      ctx.fillRect(x + 20, y + 25, 56, 4);
+      ctx.fillStyle = "#343a39";
+      ctx.fillRect(x + 16, y + 16, 64, 16);
+      ctx.fillStyle = "#f4ce79";
+      ctx.font = "700 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("OPEN", x + 48, y + 130);
+      ctx.fillStyle = `rgba(255, 218, 139, ${0.35 + warning * 0.45})`;
+    } else {
+      ctx.fillStyle = "#333a3a";
+      ctx.fillRect(x + 16, y + 16, 64, 152);
+      for (let bar = 0; bar < 5; bar += 1) {
+        ctx.fillStyle = bar % 2 === 0 ? "#424949" : "#353b3c";
+        ctx.fillRect(x + 19, y + 19 + bar * 28, 58, 24);
+        ctx.fillStyle = "rgba(255,255,255,.08)";
+        ctx.fillRect(x + 20, y + 20 + bar * 28, 56, 2);
+      }
+      ctx.fillStyle = "#171b1c";
+      ctx.fillRect(x + 40, y + 73, 16, 26);
+      ctx.fillStyle = "#e3a34b";
+      ctx.fillRect(x + 47, y + 80, 3, 10);
+      ctx.fillStyle = "#1b2020";
+      ctx.fillRect(x + 25, y + 116, 46, 22);
+      ctx.fillStyle = "#e5b15e";
+      ctx.font = "700 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("EXIT", x + 48, y + 130);
+      ctx.fillStyle = "#8c3328";
+      ctx.fillRect(x + 29, y + 146, 38, 8);
+      ctx.fillStyle = `rgba(255, 91, 56, ${0.42 + warning * 0.58})`;
     }
-    ctx.fillStyle = "#171b1c";
-    ctx.fillRect(x + 40, y + 73, 16, 26);
-    ctx.fillStyle = "#e3a34b";
-    ctx.fillRect(x + 47, y + 80, 3, 10);
-    ctx.fillStyle = "#1b2020";
-    ctx.fillRect(x + 25, y + 116, 46, 22);
-    ctx.fillStyle = "#e5b15e";
-    ctx.font = "700 9px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("EXIT", x + 48, y + 130);
-    ctx.fillStyle = "#8c3328";
-    ctx.fillRect(x + 29, y + 146, 38, 8);
-    ctx.fillStyle = `rgba(255, 91, 56, ${0.42 + warning * 0.58})`;
     ctx.beginPath();
     ctx.arc(x + 48, y - 1, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#d7d1bd";
     ctx.font = "7px monospace";
-    ctx.fillText("SEALED", x + 48, y + 164);
+    ctx.fillText(unlocked ? "UNLOCKED" : "SEALED", x + 48, y + 164);
     drawRivet(x + 4, y + 4);
     drawRivet(x + 92, y + 4);
     drawRivet(x + 4, y + 184);
@@ -1086,9 +1207,9 @@
   function drawHud() {
     ctx.textAlign = "left";
     ctx.fillStyle = "rgba(11,14,15,.8)";
-    ctx.fillRect(18, 18, 218, 49);
+    ctx.fillRect(18, 18, 250, 82);
     ctx.strokeStyle = "rgba(236,174,82,.6)";
-    ctx.strokeRect(18.5, 18.5, 217, 48);
+    ctx.strokeRect(18.5, 18.5, 249, 81);
     ctx.fillStyle = "#f0bf68";
     ctx.font = "700 11px monospace";
     ctx.fillText("LEVEL 01   /   THE FURNACE FLOOR", 30, 38);
@@ -1101,6 +1222,14 @@
     ctx.fillRect(73, 50, 59, 5);
     ctx.fillStyle = "#d6d3c9";
     ctx.fillText("SCRAP  00", 180, 56);
+    securityLockStates.forEach((lock, index) => {
+      const x = 30 + index * 75;
+      ctx.fillStyle = lock.active ? lock.requiredColor : "#454b4b";
+      ctx.fillRect(x, 79, 8, 8);
+      ctx.fillStyle = lock.active ? "#f0eee3" : "#a8aca7";
+      ctx.font = "700 8px monospace";
+      ctx.fillText(lock.name, x + 12, 87);
+    });
     ctx.fillStyle = "rgba(11,14,15,.76)";
     ctx.fillRect(775, 18, 207, 46);
     ctx.fillStyle = "#c7c7bd";
@@ -1145,6 +1274,7 @@
     drawLightBeam(lightBeamStates.animationTime);
     drawMirrors(gameState.elapsed);
     drawFilters(gameState.elapsed);
+    drawSecurityLocks(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -1168,6 +1298,7 @@
     if (!lightBeamStates.active) filterStates.forEach((filter) => {
       filter.beamDetected = false;
     });
+    updateSecurityLocks();
     if (gameState.screen === "playing") {
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevelCollisionRects());
       lightBeamStates.playerDetected = isPlayerInLightBeam();
@@ -1246,6 +1377,8 @@
     if (action === "start") {
       gameState.screen = "playing";
       Object.assign(playerState, createPlayerState());
+      lightBeamStates.active = false;
+      resetSecurityLocks();
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
