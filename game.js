@@ -128,47 +128,118 @@
   const GEAR_TURN_ANGLE = 45;
   const GEAR_ROTATION_SPEED = 180;
   const LEVEL2_GATE_OPEN_DURATION = 0.9;
-  const RING_A_MIRROR_ORBIT_RADIUS = 42;
+  const RING_A_MIRROR_ORBIT_RADIUS = 46.5;
   const RING_B_MIRROR_ORBIT_RADIUS = 34;
-  const RING_A_MIRROR_ORBIT_ANGLE = -90;
+  const RING_A_MIRROR_TOP_ANGLE = -90;
+  const RING_A_MIRROR_BOTTOM_ANGLE = 90;
   const RING_B_ALIGNMENT_ROTATION = (
     (gearStates.gears[1].phaseOffset -
       gearStates.gears[0].radius / gearStates.gears[1].radius *
       gearStates.stepsToRelease * GEAR_TURN_ANGLE) % 360 + 360
   ) % 360;
-  const RING_B_MIRROR_ORBIT_ANGLE = (270 - RING_B_ALIGNMENT_ROTATION + 360) % 360;
-  const ringAMirrorPosition = {
-    x: gearStates.gears[0].position.x + Math.cos(RING_A_MIRROR_ORBIT_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS,
-    y: gearStates.gears[0].position.y + Math.sin(RING_A_MIRROR_ORBIT_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS
+  const RING_B_MIRROR_TOP_ANGLE = (270 - RING_B_ALIGNMENT_ROTATION + 360) % 360;
+  const RING_B_MIRROR_BOTTOM_ANGLE = (90 - RING_B_ALIGNMENT_ROTATION + 360) % 360;
+  const ringAMirrorTopPosition = {
+    x: gearStates.gears[0].position.x + Math.cos(RING_A_MIRROR_TOP_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS,
+    y: gearStates.gears[0].position.y + Math.sin(RING_A_MIRROR_TOP_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS
   };
-  const ringBMirrorPosition = {
+  const ringAMirrorBottomPosition = {
+    x: gearStates.gears[0].position.x + Math.cos(RING_A_MIRROR_BOTTOM_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS,
+    y: gearStates.gears[0].position.y + Math.sin(RING_A_MIRROR_BOTTOM_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS
+  };
+  const ringBMirrorTopPosition = {
     x: gearStates.gears[1].position.x + Math.cos(270 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS,
     y: gearStates.gears[1].position.y + Math.sin(270 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS
   };
-  const ringBeamAngle = Math.atan2(
-    ringBMirrorPosition.y - ringAMirrorPosition.y,
-    ringBMirrorPosition.x - ringAMirrorPosition.x
+  const ringBMirrorBottomPosition = {
+    x: gearStates.gears[1].position.x + Math.cos(90 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS,
+    y: gearStates.gears[1].position.y + Math.sin(90 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS
+  };
+  const ringBeamAngleTop = Math.atan2(
+    ringBMirrorTopPosition.y - ringAMirrorTopPosition.y,
+    ringBMirrorTopPosition.x - ringAMirrorTopPosition.x
   ) * 180 / Math.PI;
-  const ringMirrorSurfaceAngle = ringBeamAngle / 2;
-  const ringBMirrorLocalRotation = ringMirrorSurfaceAngle - RING_B_ALIGNMENT_ROTATION;
+  const ringBeamAngleBottom = Math.atan2(
+    ringBMirrorBottomPosition.y - ringAMirrorBottomPosition.y,
+    ringBMirrorBottomPosition.x - ringAMirrorBottomPosition.x
+  ) * 180 / Math.PI;
+  const ringMirrorSurfaceAngleTop = ringBeamAngleTop / 2;
+  const ringMirrorSurfaceAngleBottom = ringBeamAngleBottom / 2;
+  const ringBMirrorTopLocalRotation = ringMirrorSurfaceAngleTop - RING_B_ALIGNMENT_ROTATION;
+  const ringBMirrorBottomLocalRotation = ringMirrorSurfaceAngleBottom - RING_B_ALIGNMENT_ROTATION;
   const ringStates = {
     lightAligned: false,
-    alignmentStatus: "WAITING FOR RING ALIGNMENT",
-    beam: {
-      position: { x: 56, y: ringAMirrorPosition.y },
-      direction: { x: 1, y: 0 },
-      color: "#78e8ef",
-      length: 900,
-      active: true,
-      animationTime: 0,
-      segments: []
-    },
-    receiver: {
-      position: { x: 760, y: ringBMirrorPosition.y },
-      size: { width: 24, height: 24 },
-      beamDetected: false,
-      active: false
-    },
+    alignmentStatus: "ROUTE ALL THREE COLORS",
+    selectedMirrorId: null,
+    interactionRange: 76,
+    animationTime: 0,
+    beams: [
+      {
+        id: "red",
+        color: "#ff5b56",
+        source: { x: 56, y: ringAMirrorTopPosition.y - 2.5 },
+        direction: { x: 1, y: 0 },
+        length: 900,
+        active: true,
+        receiverId: "receiver-red",
+        requiredMirrorIds: ["ring-a-mirror-top", "ring-b-mirror-top"],
+        segments: [],
+        routeAligned: false,
+        status: "WAITING"
+      },
+      {
+        id: "blue",
+        color: "#5da8ff",
+        source: { x: 56, y: ringAMirrorTopPosition.y + 2.5 },
+        direction: { x: 1, y: 0 },
+        length: 900,
+        active: true,
+        receiverId: "receiver-blue",
+        requiredMirrorIds: ["ring-a-mirror-top", "ring-b-mirror-top"],
+        segments: [],
+        routeAligned: false,
+        status: "WAITING"
+      },
+      {
+        id: "yellow",
+        color: "#ffd45b",
+        source: { x: 56, y: ringAMirrorBottomPosition.y + 1.5 },
+        direction: { x: 1, y: 0 },
+        length: 900,
+        active: true,
+        receiverId: "receiver-yellow",
+        requiredMirrorIds: ["ring-a-mirror-bottom", "ring-b-mirror-bottom"],
+        segments: [],
+        routeAligned: false,
+        status: "WAITING"
+      }
+    ],
+    receivers: [
+      {
+        id: "receiver-red",
+        color: "#ff5b56",
+        position: { x: 700, y: ringBMirrorTopPosition.y + 2.5 },
+        size: { width: 14, height: 14 },
+        beamDetected: false,
+        active: false
+      },
+      {
+        id: "receiver-blue",
+        color: "#5da8ff",
+        position: { x: 760, y: ringBMirrorTopPosition.y - 2.5 },
+        size: { width: 14, height: 14 },
+        beamDetected: false,
+        active: false
+      },
+      {
+        id: "receiver-yellow",
+        color: "#ffd45b",
+        position: { x: 730, y: ringBMirrorBottomPosition.y - 1.5 },
+        size: { width: 14, height: 14 },
+        beamDetected: false,
+        active: false
+      }
+    ],
     rings: [
       {
         id: "ring-a",
@@ -179,17 +250,31 @@
         rotation: 0,
         speed: 0,
         active: false,
-        alignmentMarkerAngle: RING_A_MIRROR_ORBIT_ANGLE,
         alignmentStatus: "WAITING FOR BEAM",
-        mirrors: [{
-          id: "ring-a-mirror",
-          orbitRadius: RING_A_MIRROR_ORBIT_RADIUS,
-          orbitAngle: RING_A_MIRROR_ORBIT_ANGLE,
-          localRotation: ringMirrorSurfaceAngle,
-          size: { width: 24, height: 6 },
-          active: true,
-          beamDetected: false
-        }]
+        mirrors: [
+          {
+            id: "ring-a-mirror-top",
+            orbitRadius: RING_A_MIRROR_ORBIT_RADIUS,
+            orbitAngle: RING_A_MIRROR_TOP_ANGLE,
+            initialLocalRotation: ringMirrorSurfaceAngleTop - GEAR_TURN_ANGLE,
+            localRotation: ringMirrorSurfaceAngleTop - GEAR_TURN_ANGLE,
+            targetLocalRotation: ringMirrorSurfaceAngleTop - GEAR_TURN_ANGLE,
+            size: { width: 72, height: 6 },
+            active: true,
+            beamDetected: false
+          },
+          {
+            id: "ring-a-mirror-bottom",
+            orbitRadius: RING_A_MIRROR_ORBIT_RADIUS,
+            orbitAngle: RING_A_MIRROR_BOTTOM_ANGLE,
+            initialLocalRotation: ringMirrorSurfaceAngleBottom - GEAR_TURN_ANGLE,
+            localRotation: ringMirrorSurfaceAngleBottom - GEAR_TURN_ANGLE,
+            targetLocalRotation: ringMirrorSurfaceAngleBottom - GEAR_TURN_ANGLE,
+            size: { width: 72, height: 6 },
+            active: true,
+            beamDetected: false
+          }
+        ]
       },
       {
         id: "ring-b",
@@ -200,17 +285,31 @@
         rotation: gearStates.gears[1].rotation,
         speed: 0,
         active: false,
-        alignmentMarkerAngle: RING_B_MIRROR_ORBIT_ANGLE,
         alignmentStatus: "WAITING FOR RING A",
-        mirrors: [{
-          id: "ring-b-mirror",
-          orbitRadius: RING_B_MIRROR_ORBIT_RADIUS,
-          orbitAngle: RING_B_MIRROR_ORBIT_ANGLE,
-          localRotation: ringBMirrorLocalRotation,
-          size: { width: 24, height: 6 },
-          active: true,
-          beamDetected: false
-        }]
+        mirrors: [
+          {
+            id: "ring-b-mirror-top",
+            orbitRadius: RING_B_MIRROR_ORBIT_RADIUS,
+            orbitAngle: RING_B_MIRROR_TOP_ANGLE,
+            initialLocalRotation: ringBMirrorTopLocalRotation - GEAR_TURN_ANGLE,
+            localRotation: ringBMirrorTopLocalRotation - GEAR_TURN_ANGLE,
+            targetLocalRotation: ringBMirrorTopLocalRotation - GEAR_TURN_ANGLE,
+            size: { width: 72, height: 6 },
+            active: true,
+            beamDetected: false
+          },
+          {
+            id: "ring-b-mirror-bottom",
+            orbitRadius: RING_B_MIRROR_ORBIT_RADIUS,
+            orbitAngle: RING_B_MIRROR_BOTTOM_ANGLE,
+            initialLocalRotation: ringBMirrorBottomLocalRotation - GEAR_TURN_ANGLE,
+            localRotation: ringBMirrorBottomLocalRotation - GEAR_TURN_ANGLE,
+            targetLocalRotation: ringBMirrorBottomLocalRotation - GEAR_TURN_ANGLE,
+            size: { width: 72, height: 6 },
+            active: true,
+            beamDetected: false
+          }
+        ]
       }
     ]
   };
@@ -357,11 +456,18 @@
     driven.speed = 0;
     driven.active = false;
     ringStates.lightAligned = false;
-    ringStates.alignmentStatus = "WAITING FOR RING ALIGNMENT";
-    ringStates.beam.animationTime = 0;
-    ringStates.beam.segments = [];
-    ringStates.receiver.beamDetected = false;
-    ringStates.receiver.active = false;
+    ringStates.alignmentStatus = "ROUTE ALL THREE COLORS";
+    ringStates.selectedMirrorId = null;
+    ringStates.animationTime = 0;
+    ringStates.beams.forEach((beam) => {
+      beam.segments = [];
+      beam.routeAligned = false;
+      beam.status = "WAITING";
+    });
+    ringStates.receivers.forEach((receiver) => {
+      receiver.beamDetected = false;
+      receiver.active = false;
+    });
     ringStates.rings.forEach((ring) => {
       const gear = getGearById(ring.connectedGearId);
       ring.rotation = gear.rotation;
@@ -369,6 +475,8 @@
       ring.active = false;
       ring.alignmentStatus = ring.id === "ring-a" ? "WAITING FOR BEAM" : "WAITING FOR RING A";
       ring.mirrors.forEach((mirror) => {
+        mirror.localRotation = mirror.initialLocalRotation;
+        mirror.targetLocalRotation = mirror.initialLocalRotation;
         mirror.beamDetected = false;
       });
     });
