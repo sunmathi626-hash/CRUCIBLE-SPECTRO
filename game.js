@@ -91,6 +91,7 @@
     stepsToRelease: 8,
     driverSteps: 0,
     mechanismUnlocked: false,
+    synchronized: true,
     gateReleasedAt: null,
     feedback: "",
     feedbackUntil: 0,
@@ -257,6 +258,7 @@
     const driven = getGearById("gear-b");
     gearStates.driverSteps = 0;
     gearStates.mechanismUnlocked = false;
+    gearStates.synchronized = true;
     gearStates.gateReleasedAt = null;
     gearStates.feedback = "";
     gearStates.feedbackUntil = 0;
@@ -764,17 +766,20 @@
       driver.rotation = driver.targetRotation;
       driver.speed = 0;
     } else {
-      driver.speed = rotationStep / deltaSeconds;
+      driver.speed = deltaSeconds > 0 ? rotationStep / deltaSeconds : 0;
     }
     driven.rotation = driven.phaseOffset - driver.rotation * getGearRatio();
     driven.targetRotation = driven.phaseOffset - driver.targetRotation * getGearRatio();
     driven.speed = -driver.speed * getGearRatio();
+    gearStates.synchronized = Math.abs(
+      driven.rotation - (driven.phaseOffset - driver.rotation * getGearRatio())
+    ) <= 0.001;
 
     if (!gearStates.mechanismUnlocked && gearStates.driverSteps === gearStates.stepsToRelease) {
       const targetAngle = ((driven.targetRotation % 360) + 360) % 360;
       const targetDifference = Math.abs(targetAngle - driven.alignmentRotation);
       const alignmentDifference = Math.min(targetDifference, 360 - targetDifference);
-      if (driver.speed === 0 && alignmentDifference <= 0.1 &&
+      if (gearStates.synchronized && driver.speed === 0 && alignmentDifference <= 0.1 &&
           Math.abs(driven.rotation - driven.targetRotation) <= 0.001) {
         gearStates.mechanismUnlocked = true;
         gearStates.gateReleasedAt = gameState.elapsed;
@@ -1789,7 +1794,256 @@
     ctx.fillText(feedback.text, 787, 133);
   }
 
+  function drawLevel2Environment(time) {
+    const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    wall.addColorStop(0, "#141b1e");
+    wall.addColorStop(0.7, "#252b2d");
+    wall.addColorStop(1, "#111617");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    for (let x = 0; x < WIDTH; x += 125) {
+      ctx.fillStyle = x % 250 === 0 ? "#293235" : "#222a2c";
+      ctx.fillRect(x, 112, 121, 318);
+      ctx.fillStyle = "rgba(204,224,220,.045)";
+      ctx.fillRect(x + 4, 116, 2, 309);
+      ctx.fillStyle = "rgba(0,0,0,.24)";
+      ctx.fillRect(x + 118, 116, 3, 309);
+      for (let y = 132; y < 414; y += 46) {
+        drawRivet(x + 12, y);
+        drawRivet(x + 108, y);
+      }
+    }
+
+    ctx.fillStyle = "#3e4849";
+    ctx.fillRect(0, 72, WIDTH, 30);
+    ctx.fillStyle = "#171d1f";
+    ctx.fillRect(0, 96, WIDTH, 12);
+    ctx.fillStyle = "#626a69";
+    ctx.fillRect(0, 72, WIDTH, 4);
+    ctx.fillStyle = "#111617";
+    ctx.fillRect(40, 54, 7, 74);
+    ctx.fillRect(40, 54, 180, 7);
+    ctx.fillRect(215, 54, 7, 66);
+    ctx.fillStyle = "#687270";
+    ctx.fillRect(38, 74, 11, 4);
+    ctx.fillRect(213, 74, 11, 4);
+    ctx.fillRect(0, 424, WIDTH, 18);
+    ctx.fillStyle = "#69716d";
+    ctx.fillRect(0, 424, WIDTH, 4);
+    ctx.fillStyle = "#171c1d";
+    ctx.fillRect(0, 442, WIDTH, HEIGHT - 442);
+
+    ctx.fillStyle = "rgba(208,151,72,.72)";
+    for (let x = 24; x < WIDTH; x += 72) {
+      ctx.fillRect(x, 444, 34, 3);
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.18 + (Math.sin(time * 2.2) + 1) * 0.04;
+    ctx.fillStyle = "#e6a14e";
+    ctx.fillRect(300, 385, 205, 5);
+    ctx.restore();
+
+    ctx.fillStyle = "#d6a75e";
+    ctx.font = "700 10px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("TRANSMISSION BAY / SECTOR 02", 30, 52);
+    ctx.fillStyle = "#7f8a86";
+    ctx.font = "8px monospace";
+    ctx.fillText("DRIVE TRAIN 07-B", 30, 65);
+  }
+
+  function drawGear(gear, time) {
+    const teethMoving = Math.abs(gear.speed) > 0.01;
+    const pulse = (Math.sin(time * 8 + (gear.role === "driver" ? 0 : 1)) + 1) / 2;
+    const outerRadius = gear.radius + 5;
+    ctx.save();
+    ctx.translate(gear.position.x, gear.position.y);
+    ctx.rotate(gear.rotation * Math.PI / 180);
+    ctx.shadowColor = gear.active ? "#f5a64f" : "#587078";
+    ctx.shadowBlur = gear.active ? 10 + pulse * 12 : 4;
+    ctx.beginPath();
+    for (let point = 0; point < gear.teeth * 4; point += 1) {
+      const toothPhase = point % 4;
+      const radius = toothPhase === 1 || toothPhase === 2 ? outerRadius : gear.radius - 3;
+      const angle = point / (gear.teeth * 4) * Math.PI * 2;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      if (point === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const metal = ctx.createRadialGradient(-gear.radius * 0.24, -gear.radius * 0.3, 2, 0, 0, outerRadius);
+    metal.addColorStop(0, gear.active ? "#e5bd78" : "#919a98");
+    metal.addColorStop(0.34, gear.active ? "#806a49" : "#596365");
+    metal.addColorStop(0.72, "#30393b");
+    metal.addColorStop(1, "#151a1c");
+    ctx.fillStyle = metal;
+    ctx.fill();
+    ctx.strokeStyle = gear.active ? "#e0a75c" : "#778283";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "#202729";
+    for (let hole = 0; hole < gear.teeth; hole += 1) {
+      const angle = hole / gear.teeth * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * gear.radius * 0.66, Math.sin(angle) * gear.radius * 0.66, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = gear.active ? "#f0ca85" : "#8d9996";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius * 0.39, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = gear.active ? "#d48b43" : "#536063";
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius * 0.27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#202729";
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = gear.active ? "#ffe0a2" : "#a5b0ab";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -gear.radius * 0.16);
+    ctx.lineTo(0, -gear.radius * 0.7);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = gear.active ? "#f2c77f" : "#a8b2ae";
+    ctx.textAlign = "center";
+    ctx.font = "700 9px monospace";
+    ctx.fillText(`${gear.name} / ${gear.role === "driver" ? "DRIVE" : "DRIVEN"}`, gear.position.x, 414);
+    if (teethMoving) {
+      const sparkX = gear.position.x + gear.radius * (gear.role === "driver" ? 0.72 : -0.72);
+      ctx.save();
+      ctx.globalAlpha = 0.55 + pulse * 0.4;
+      ctx.fillStyle = "#ffe1a0";
+      ctx.shadowColor = "#ffb65c";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(sparkX, gear.position.y + Math.sin(time * 24) * 4, 2 + pulse * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawLevel2Gate(time) {
+    const progress = gearStates.gateReleasedAt === null
+      ? 0
+      : Math.min((time - gearStates.gateReleasedAt) / LEVEL2_GATE_OPEN_DURATION, 1);
+    const gateY = LEVEL2_GATE_SOLID.y - progress * 132;
+    ctx.fillStyle = "#121819";
+    ctx.fillRect(808, 258, 48, 174);
+    ctx.fillStyle = "#586263";
+    ctx.fillRect(808, 258, 7, 174);
+    ctx.fillRect(849, 258, 7, 174);
+    ctx.fillRect(808, 258, 48, 7);
+    ctx.fillStyle = gearStates.mechanismUnlocked ? "#d19a50" : "#6e7775";
+    ctx.fillRect(818, gateY, 28, 158);
+    ctx.fillStyle = "#222a2b";
+    for (let y = gateY + 9; y < gateY + 150; y += 22) {
+      ctx.fillRect(820, y, 24, 5);
+    }
+    ctx.fillStyle = gearStates.mechanismUnlocked ? "#92e29a" : "#f0784d";
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 9 + Math.sin(time * 4) * 2;
+    ctx.beginPath();
+    ctx.arc(832, 247, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#aeb7b2";
+    ctx.textAlign = "center";
+    ctx.font = "700 8px monospace";
+    ctx.fillText(gearStates.mechanismUnlocked ? "RELEASED" : "LOCKED", 832, 240);
+  }
+
+  function drawLevel2Mechanism(time) {
+    const driver = getGearById("gear-a");
+    const driven = getGearById("gear-b");
+    ctx.fillStyle = "#303839";
+    ctx.fillRect(driver.position.x - 56, 382, 112, 48);
+    ctx.fillRect(driven.position.x - 37, 374, 74, 56);
+    ctx.fillStyle = "#68716f";
+    ctx.fillRect(driver.position.x - 56, 382, 112, 5);
+    ctx.fillRect(driven.position.x - 37, 374, 74, 5);
+    ctx.fillStyle = "#171d1e";
+    ctx.fillRect(driver.position.x - 8, 389, 16, 41);
+    ctx.fillRect(driven.position.x - 7, 380, 14, 50);
+    drawLevel2Gate(time);
+    drawGear(driver, time);
+    drawGear(driven, time);
+    if (Math.abs(driver.speed) > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = "#ffc777";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(driver.position.x + driver.radius, driver.position.y);
+      ctx.lineTo(driven.position.x - driven.radius, driven.position.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawLevel2Hud() {
+    const driver = getGearById("gear-a");
+    const driven = getGearById("gear-b");
+    const stepProgress = gearStates.driverSteps / gearStates.stepsToRelease;
+    ctx.fillStyle = "rgba(11,14,15,.86)";
+    ctx.fillRect(18, 18, 342, 91);
+    ctx.strokeStyle = "rgba(225,165,83,.68)";
+    ctx.strokeRect(18.5, 18.5, 341, 90);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f0bf68";
+    ctx.font = "700 10px monospace";
+    ctx.fillText("LEVEL 2 / THE CASTING PIT", 30, 38);
+    ctx.fillStyle = gearStates.mechanismUnlocked ? "#a5df9a" : "#d6d3c9";
+    ctx.font = "700 8px monospace";
+    ctx.fillText(
+      gearStates.mechanismUnlocked
+        ? "OBJECTIVE / GEAR-DRIVEN GATE RELEASED"
+        : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
+      30,
+      56
+    );
+    ctx.fillStyle = "#394142";
+    ctx.fillRect(30, 68, 308, 7);
+    ctx.fillStyle = gearStates.mechanismUnlocked ? "#89d79b" : "#d6934d";
+    ctx.fillRect(30, 68, 308 * stepProgress, 7);
+    ctx.fillStyle = "#aeb7b2";
+    ctx.font = "8px monospace";
+    const feedback = gearStates.feedbackUntil > gameState.elapsed
+      ? gearStates.feedback
+      : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
+    ctx.fillText(feedback, 30, 93);
+
+    ctx.fillStyle = "rgba(11,14,15,.84)";
+    ctx.fillRect(720, 74, 262, 58);
+    ctx.strokeStyle = gearStates.synchronized ? "rgba(120,174,157,.64)" : "rgba(240,110,87,.8)";
+    ctx.strokeRect(720.5, 74.5, 261, 57);
+    ctx.fillStyle = "#e2d5bd";
+    ctx.font = "700 8px monospace";
+    ctx.fillText(`A  ↻ ${Math.round(driver.speed)}°/s`, 734, 94);
+    ctx.fillText(`B  ↺ ${Math.round(driven.speed)}°/s`, 850, 94);
+    ctx.fillStyle = "#aeb7b2";
+    ctx.font = "8px monospace";
+    ctx.fillText(`RATIO  ${driver.teeth}:${driven.teeth}  /  ${gearStates.synchronized ? "MESH OK" : "MESH ERROR"}`, 734, 116);
+  }
+
   function renderGame() {
+    if (gameState.screen === "level2" ||
+        (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
+      drawLevel2Environment(gameState.elapsed);
+      drawLevel2Mechanism(gameState.elapsed);
+      PlayerSystem.draw(ctx, gameState.playerState);
+      drawLevel2Hud();
+      return;
+    }
+
     drawBackgroundLayer(gameState.elapsed);
     drawLightBeam(lightBeamStates.animationTime);
     drawMirrors(gameState.elapsed);
