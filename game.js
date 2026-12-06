@@ -3402,6 +3402,7 @@
               <button class="ui-button primary compact" data-action="close-level2-help">Back to game <span>↩</span></button>
             </section>
           </div>`);
+      }
     } else if (gameState.screen === "level2-complete") {
       screenUi.innerHTML = `
         <section class="completion-panel">
