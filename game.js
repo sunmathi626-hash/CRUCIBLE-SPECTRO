@@ -10,11 +10,15 @@
   const PLAYER_SPEED = 210;
   const PLAYER_ACCELERATION = 1500;
   const PLAYER_FRICTION = 1800;
-  const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 112, floor: 430 };
+  const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 232, floor: 430 };
+  const FURNACE_POSITIONS = [52, 330, 608];
+  const FURNACE_Y = 187;
   const LEVEL_SOLIDS = [
-    { x: 78, y: 247, width: 208, height: 183 },
-    { x: 414, y: 247, width: 208, height: 183 },
-    { x: 748, y: 247, width: 208, height: 183 },
+    { x: 0, y: 430, width: WIDTH, height: HEIGHT - 430 },
+    ...FURNACE_POSITIONS.map((x) => ({ x, y: FURNACE_Y, width: 208, height: 183 })),
+    { x: 276, y: 346, width: 50, height: 12 },
+    { x: 554, y: 346, width: 50, height: 12 },
+    { x: 858, y: 247, width: 96, height: 183 }
   ];
 
   function createPlayerState(x = 28, y = PLAY_AREA.floor - 48) {
@@ -146,7 +150,7 @@
     }))
   };
 
-  function drawBackground(time) {
+  function drawBackgroundLayer(time) {
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     sky.addColorStop(0, "#181c1e");
     sky.addColorStop(0.52, "#252728");
@@ -203,8 +207,15 @@
     }
     ctx.restore();
 
-    [78, 414, 748].forEach((x, index) => drawFurnace(x, index, time));
+    FURNACE_POSITIONS.forEach((x, index) => drawFurnace(x, index, time));
+    drawLightEmitter(24, 282, time);
+    drawVent(272, 118, 100, 26);
+    drawVent(822, 118, 104, 26);
+    drawPlatform(276, 346, 50, 12);
+    drawPlatform(554, 346, 50, 12);
     drawPipe(36, 383, 928, 15, "#3d4445");
+    drawValve(290, 390, 14);
+    drawValve(690, 390, 14);
     [335, 669, 913].forEach((x) => {
       ctx.fillStyle = "#1a1e1f";
       ctx.fillRect(x, 260, 42, 64);
@@ -228,6 +239,19 @@
     ctx.fillRect(0, 430, WIDTH, 6);
     ctx.fillStyle = "#131617";
     ctx.fillRect(0, 436, WIDTH, 7);
+    drawExitDoor(858, 247, time);
+    gameState.sparks.forEach((spark) => {
+      const pulse = (Math.sin(time * 1.8 + spark.phase) + 1) / 2;
+      ctx.globalAlpha = 0.2 + pulse * 0.65;
+      ctx.fillStyle = pulse > 0.72 ? "#ffe39b" : "#ef8b3c";
+      ctx.beginPath();
+      ctx.arc(spark.x + Math.sin(time + spark.phase) * 6, spark.y, spark.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawForegroundLayer(time) {
     for (let x = 20; x < WIDTH; x += 74) {
       ctx.fillStyle = "#3e4445";
       ctx.fillRect(x, 451, 2, 120);
@@ -240,16 +264,8 @@
     ctx.fillRect(0, 558, WIDTH, 8);
     ctx.fillStyle = "#151819";
     ctx.fillRect(0, 552, WIDTH, 5);
-
-    gameState.sparks.forEach((spark) => {
-      const pulse = (Math.sin(time * 1.8 + spark.phase) + 1) / 2;
-      ctx.globalAlpha = 0.2 + pulse * 0.65;
-      ctx.fillStyle = pulse > 0.72 ? "#ffe39b" : "#ef8b3c";
-      ctx.beginPath();
-      ctx.arc(spark.x + Math.sin(time + spark.phase) * 6, spark.y, spark.size, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(255,255,255,.09)";
+    ctx.fillRect(0, 430, WIDTH, 2);
   }
 
   function drawRivet(x, y) {
@@ -279,6 +295,8 @@
   }
 
   function drawFurnace(x, index, time) {
+    ctx.save();
+    ctx.translate(0, FURNACE_Y - 247);
     const glow = 0.75 + Math.sin(time * 2.4 + index) * 0.08;
     ctx.save();
     ctx.shadowColor = "#ff6726";
@@ -307,10 +325,11 @@
     fire.addColorStop(0.35, "#ff892f");
     fire.addColorStop(1, "#a82e1c");
     ctx.fillStyle = fire;
+    const flicker = Math.sin(time * 8 + index * 2) * 5;
     ctx.beginPath();
     ctx.moveTo(x + 32, 396);
-    ctx.bezierCurveTo(x + 40, 353, x + 66, 371, x + 73, 321);
-    ctx.bezierCurveTo(x + 104, 347, x + 107, 310, x + 128, 292);
+    ctx.bezierCurveTo(x + 40, 353, x + 66, 371, x + 73 + flicker, 321);
+    ctx.bezierCurveTo(x + 104, 347, x + 107 - flicker, 310, x + 128, 292);
     ctx.bezierCurveTo(x + 145, 344, x + 174, 337, x + 178, 396);
     ctx.closePath();
     ctx.fill();
@@ -333,24 +352,159 @@
     }
     ctx.fillStyle = "#d34a2b";
     ctx.fillRect(x + 189, 282, 5, 20);
+    ctx.restore();
   }
 
   function drawMoltenChannel(x, y, width, height, time) {
     ctx.fillStyle = "#101415";
     ctx.fillRect(x, y, width, height);
+    ctx.save();
+    ctx.shadowColor = "#ff6726";
+    ctx.shadowBlur = 20 + Math.sin(time * 3 + x) * 4;
     const lava = ctx.createLinearGradient(0, y, 0, y + height);
     lava.addColorStop(0, "#ffb642");
     lava.addColorStop(0.2, "#f66b28");
     lava.addColorStop(1, "#a62e20");
     ctx.fillStyle = lava;
     ctx.fillRect(x + 7, y + 7, width - 14, height - 7);
+    ctx.restore();
     ctx.globalAlpha = 0.5;
     ctx.fillStyle = "#ffe09a";
     for (let i = 0; i < 5; i += 1) {
-      const rippleX = x + 14 + ((i * 43 + time * 18) % Math.max(width - 30, 1));
-      ctx.fillRect(rippleX, y + 10 + (i % 2) * 6, 15 + (i % 3) * 5, 2);
+      const rippleWidth = 15 + (i % 3) * 5;
+      const rippleSpan = Math.max(width - 21 - rippleWidth, 1);
+      const rippleX = x + 14 + ((i * 43 + time * 18) % rippleSpan);
+      ctx.fillRect(rippleX, y + 10 + (i % 2) * 6, rippleWidth, 2);
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawLightEmitter(x, y, time) {
+    const pulse = 0.82 + Math.sin(time * 2.2) * 0.08;
+    ctx.save();
+    ctx.shadowColor = "#ffad4b";
+    ctx.shadowBlur = 24 * pulse;
+    const glow = ctx.createRadialGradient(x + 16, y + 18, 2, x + 16, y + 18, 84);
+    glow.addColorStop(0, "rgba(255,183,91,.34)");
+    glow.addColorStop(1, "rgba(255,128,45,0)");
+    ctx.fillStyle = glow;
+    const glowX = Math.max(0, x - 70);
+    ctx.fillRect(glowX, y - 64, Math.min(172, WIDTH - glowX), 164);
+    ctx.restore();
+    ctx.fillStyle = "#171b1c";
+    ctx.fillRect(x, y, 32, 36);
+    ctx.fillStyle = "#545b5b";
+    ctx.fillRect(x + 4, y + 4, 24, 28);
+    ctx.fillStyle = "#24292a";
+    ctx.fillRect(x + 8, y + 8, 16, 20);
+    ctx.fillStyle = "#ffd789";
+    ctx.shadowColor = "#ffad4b";
+    ctx.shadowBlur = 12 * pulse;
+    ctx.fillRect(x + 12, y + 11, 8, 13);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#c17c37";
+    ctx.fillRect(x + 29, y + 13, 5, 10);
+    drawRivet(x + 5, y + 5);
+    drawRivet(x + 27, y + 5);
+  }
+
+  function drawExitDoor(x, y, time) {
+    const warning = (Math.sin(time * 3.2) + 1) / 2;
+    ctx.fillStyle = "#101415";
+    ctx.fillRect(x - 8, y - 8, 112, 199);
+    ctx.fillStyle = "#4a5050";
+    ctx.fillRect(x - 4, y - 4, 104, 191);
+    ctx.fillStyle = "#24292a";
+    ctx.fillRect(x + 5, y + 5, 86, 175);
+    ctx.strokeStyle = "#737979";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 8, y + 8, 80, 169);
+    ctx.fillStyle = "#333a3a";
+    ctx.fillRect(x + 16, y + 16, 64, 152);
+    for (let bar = 0; bar < 5; bar += 1) {
+      ctx.fillStyle = bar % 2 === 0 ? "#424949" : "#353b3c";
+      ctx.fillRect(x + 19, y + 19 + bar * 28, 58, 24);
+      ctx.fillStyle = "rgba(255,255,255,.08)";
+      ctx.fillRect(x + 20, y + 20 + bar * 28, 56, 2);
+    }
+    ctx.fillStyle = "#171b1c";
+    ctx.fillRect(x + 40, y + 73, 16, 26);
+    ctx.fillStyle = "#e3a34b";
+    ctx.fillRect(x + 47, y + 80, 3, 10);
+    ctx.fillStyle = "#1b2020";
+    ctx.fillRect(x + 25, y + 116, 46, 22);
+    ctx.fillStyle = "#e5b15e";
+    ctx.font = "700 9px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT", x + 48, y + 130);
+    ctx.fillStyle = "#8c3328";
+    ctx.fillRect(x + 29, y + 146, 38, 8);
+    ctx.fillStyle = `rgba(255, 91, 56, ${0.42 + warning * 0.58})`;
+    ctx.beginPath();
+    ctx.arc(x + 48, y - 1, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d7d1bd";
+    ctx.font = "7px monospace";
+    ctx.fillText("SEALED", x + 48, y + 164);
+    drawRivet(x + 4, y + 4);
+    drawRivet(x + 92, y + 4);
+    drawRivet(x + 4, y + 184);
+    drawRivet(x + 92, y + 184);
+  }
+
+  function drawVent(x, y, width, height) {
+    ctx.fillStyle = "#171b1c";
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "#414849";
+    ctx.fillRect(x + 3, y + 3, width - 6, height - 6);
+    for (let offset = 0; offset < width - 18; offset += 9) {
+      ctx.fillStyle = "#1c2122";
+      ctx.fillRect(x + 9 + offset, y + 7, 3, height - 14);
+    }
+    ctx.fillStyle = "#747a79";
+    ctx.fillRect(x + 5, y + 4, width - 10, 2);
+    drawRivet(x + 5, y + 5);
+    drawRivet(x + width - 5, y + 5);
+  }
+
+  function drawValve(x, y, radius) {
+    ctx.strokeStyle = "#191d1e";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#687071";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#b76435";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - radius - 5, y);
+    ctx.lineTo(x + radius + 5, y);
+    ctx.moveTo(x, y - radius - 5);
+    ctx.lineTo(x, y + radius + 5);
+    ctx.stroke();
+    ctx.fillStyle = "#d99143";
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPlatform(x, y, width, height) {
+    ctx.fillStyle = "#111516";
+    ctx.fillRect(x - 3, y + height - 2, width + 6, 5);
+    ctx.fillStyle = "#4e5556";
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "#929797";
+    ctx.fillRect(x + 2, y + 1, width - 4, 2);
+    ctx.fillStyle = "#24292a";
+    for (let tread = 7; tread < width - 3; tread += 11) {
+      ctx.fillRect(x + tread, y + 5, 4, 2);
+    }
+    drawRivet(x + 5, y + height / 2);
+    drawRivet(x + width - 5, y + height / 2);
   }
 
   function drawSceneTitle(title, subtitle) {
@@ -398,7 +552,7 @@
   }
 
   function renderGame() {
-    drawBackground(gameState.elapsed);
+    drawBackgroundLayer(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -409,9 +563,10 @@
       drawSceneTitle("SELECT A SECTOR", "The foundry opens one hall at a time");
       PlayerSystem.draw(ctx, gameState.playerState);
     } else {
-      drawHud();
       PlayerSystem.draw(ctx, gameState.playerState);
     }
+    drawForegroundLayer(gameState.elapsed);
+    if (gameState.screen === "playing") drawHud();
   }
 
   function updateGame(deltaSeconds) {
