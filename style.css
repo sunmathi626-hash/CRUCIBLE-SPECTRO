@@ -138,9 +138,48 @@ body {
   background: rgba(18, 21, 22, .95);
   box-shadow: 0 14px 60px rgba(0, 0, 0, .5);
 }
+.screen-paused { background: rgba(6, 8, 9, .56); }
+.pause-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(390px, 88%);
+  padding: clamp(18px, 3vw, 29px);
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(238, 180, 94, .5);
+  background: rgba(18, 21, 22, .97);
+  box-shadow: 0 14px 60px rgba(0, 0, 0, .6);
+  text-align: center;
+}
+.pause-panel h2 { margin: 0 0 8px; font: 700 clamp(19px, 3vw, 26px) Georgia, serif; }
+.pause-panel > p:not(.panel-kicker) { margin: 0 0 18px; color: #b8b8b0; font-size: 11px; }
+.pause-actions { display: grid; gap: 8px; }
+.pause-actions .ui-button { width: 100%; }
 .panel-kicker { margin: 0 0 10px; color: #e6b362; font-size: 9px; letter-spacing: .13em; }
 .info-panel h2 { margin: 0 0 10px; font: 700 clamp(20px, 3.4vw, 28px) Georgia, serif; }
 .info-panel > p:not(.panel-kicker) { color: #c3c2b9; font-size: 12px; line-height: 1.6; }
+.instruction-list { display: grid; gap: 8px; margin: 16px 0; }
+.instruction-step {
+  display: grid;
+  grid-template-columns: 25px 1fr;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid rgba(180, 154, 111, .2);
+  background: rgba(41, 44, 42, .48);
+  text-align: left;
+}
+.instruction-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: #efb85f;
+  font: 700 15px Consolas, monospace;
+}
+.instruction-step p { display: grid; gap: 2px; margin: 0; }
+.instruction-step strong { color: #e8c17c; font: 700 8px Consolas, monospace; letter-spacing: .08em; }
+.instruction-step p span { color: #d0cec4; font-size: 10px; line-height: 1.35; }
 .key-row { display: flex; align-items: center; gap: 7px; margin: 18px 0; color: #d7d3c9; font-size: 11px; }
 .key-row span { margin-left: 4px; }
 .key-row i { color: #888b87; font-size: 10px; }
@@ -205,6 +244,22 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   font: 12px Consolas, monospace;
   cursor: pointer;
   pointer-events: auto;
+}
+.restart-button {
+  width: 25px;
+  height: 25px;
+  border: 1px solid #77766c;
+  background: rgba(15, 17, 18, .76);
+  color: #f0c16f;
+  font: 15px Consolas, monospace;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pause-button:hover, .restart-button:hover,
+.pause-button:focus-visible, .restart-button:focus-visible {
+  border-color: #e4a957;
+  background: #383b39;
+  outline: none;
 }
 .movement-panel {
   position: absolute;
@@ -280,8 +335,15 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .level-card { min-height: 135px; padding: 9px; }
   .level-card strong { font-size: 11px; }
   .level-card small { font-size: 8px; }
+  .info-panel { max-height: 90%; overflow-y: auto; }
+  .instruction-list { gap: 5px; margin: 10px 0; }
+  .instruction-step { padding: 5px 6px; }
+  .instruction-step p span { font-size: 9px; }
   .keyboard-hint { display: block; font-size: 8px; }
   .keyboard-hint span { float: right; }
+  .game-message { top: 7px; right: 7px; gap: 4px; font-size: 7px; }
+  .pause-button, .restart-button { width: 21px; height: 21px; }
+  .pause-button { margin-left: 2px; }
   .movement-panel { bottom: 7px; left: 7px; gap: 4px; padding: 5px 6px; font-size: 7px; }
   .movement-panel kbd { min-width: 14px; height: 14px; font-size: 7px; }
   .wasd-keys { grid-template-columns: repeat(3, 14px); grid-template-rows: 14px 14px; }

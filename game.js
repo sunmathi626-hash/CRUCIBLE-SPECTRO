@@ -51,9 +51,9 @@
     { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null }
   ];
   const slagObstacleStates = [
-    { id: "slag-1", x: 540, y: 407, width: 26, height: 23, active: true },
-    { id: "slag-2", x: 576, y: 407, width: 26, height: 23, active: true },
-    { id: "slag-3", x: 820, y: 407, width: 30, height: 23, active: true }
+    { id: "slag-1", x: 540, y: 410, width: 26, height: 20, active: true },
+    { id: "slag-2", x: 576, y: 410, width: 26, height: 20, active: true },
+    { id: "slag-3", x: 820, y: 410, width: 30, height: 20, active: true }
   ];
   const slagSystemState = { nearbyObstacleId: null, resetNoticeUntil: 0 };
   const SLAG_WARNING_DISTANCE = 46;
@@ -1356,98 +1356,126 @@
     }
   }
 
+  function getCurrentBeamColor() {
+    if (lightBeamStates.active && lightBeamStates.segments.length) {
+      return lightBeamStates.segments[lightBeamStates.segments.length - 1].color;
+    }
+    return lightBeamStates.color;
+  }
+
+  function getBeamColorLabel(color) {
+    const filter = filterStates.find((item) => item.color.toLowerCase() === color.toLowerCase());
+    return filter ? filter.name.replace(" Filter", "").toUpperCase() : "AMBER";
+  }
+
+  function getBeamFeedback() {
+    const wrongLock = securityLockStates.find((lock) => lock.wrongBeamDetected && !lock.active);
+    const alignedLock = securityLockStates.find((lock) => lock.correctBeamDetected);
+    if (wrongLock) return { text: `WRONG COLOR / ${wrongLock.name}`, color: "#ff7468" };
+    if (isExitUnlocked()) return { text: "ALL LOCKS / EXIT OPEN", color: "#a5df9a" };
+    if (alignedLock) return { text: `LOCK ALIGNED / ${alignedLock.name}`, color: alignedLock.requiredColor };
+    if (lightBeamStates.playerDetected) return { text: "BEAM / PLAYER CONTACT", color: "#ffe5a0" };
+    if (lightBeamStates.active) return { text: "ALIGN BEAM / LOCKS", color: "#c7c7bd" };
+    return { text: "BEAM / OFF", color: "#c7c7bd" };
+  }
+
   function drawHud() {
     ctx.textAlign = "left";
     ctx.fillStyle = "rgba(11,14,15,.8)";
-    ctx.fillRect(18, 18, 250, 82);
+    ctx.fillRect(18, 18, 310, 91);
     ctx.strokeStyle = "rgba(236,174,82,.6)";
-    ctx.strokeRect(18.5, 18.5, 249, 81);
+    ctx.strokeRect(18.5, 18.5, 309, 90);
     ctx.fillStyle = "#f0bf68";
-    ctx.font = "700 11px monospace";
-    ctx.fillText("LEVEL 01   /   THE FURNACE FLOOR", 30, 38);
-    ctx.fillStyle = "#d6d3c9";
-    ctx.font = "10px monospace";
-    ctx.fillText("HEAT", 30, 56);
-    ctx.fillStyle = "#3d4140";
-    ctx.fillRect(71, 48, 96, 9);
-    ctx.fillStyle = "#dc7832";
-    ctx.fillRect(73, 50, 59, 5);
-    ctx.fillStyle = "#d6d3c9";
-    ctx.fillText("SCRAP  00", 180, 56);
+    ctx.font = "700 10px monospace";
+    ctx.fillText("LEVEL 1 / LIGHT ALIGNMENT CHAMBER", 30, 38);
+
+    const activeLocks = securityLockStates.filter((lock) => lock.active).length;
+    const complete = isExitUnlocked();
+    ctx.fillStyle = complete ? "#a5df9a" : "#d6d3c9";
+    ctx.font = "700 8px monospace";
+    ctx.fillText(
+      complete ? "OBJECTIVE COMPLETE / REACH THE EXIT" : `OBJECTIVE / ALIGN ELEMENTAL LOCKS ${activeLocks}/3`,
+      30,
+      55
+    );
+
+    const beamColor = getCurrentBeamColor();
+    ctx.fillStyle = beamColor;
+    ctx.fillRect(30, 64, 8, 8);
     ctx.fillStyle = "#aeb7b2";
-    ctx.font = "700 7px monospace";
-    ctx.fillText("RED>FIRE  BLUE>WATER  YELLOW>EARTH", 30, 71);
+    ctx.font = "8px monospace";
+    ctx.fillText(
+      `BEAM COLOR / ${getBeamColorLabel(beamColor)}${lightBeamStates.active ? "" : " (OFF)"}`,
+      44,
+      72
+    );
     securityLockStates.forEach((lock, index) => {
-      const x = 30 + index * 75;
+      const x = 30 + index * 96;
       ctx.fillStyle = lock.wrongBeamDetected && !lock.active
         ? "#ff5b50"
         : lock.active
           ? lock.requiredColor
           : "#454b4b";
-      ctx.fillRect(x, 79, 8, 8);
+      ctx.fillRect(x, 82, 8, 8);
       ctx.fillStyle = lock.active ? "#f0eee3" : "#a8aca7";
       ctx.font = "700 8px monospace";
-      ctx.fillText(lock.name, x + 12, 87);
+      ctx.fillText(lock.name, x + 12, 90);
     });
-    ctx.fillStyle = "rgba(11,14,15,.76)";
-    ctx.fillRect(775, 18, 207, 46);
-    ctx.fillStyle = "#c7c7bd";
-    ctx.textAlign = "right";
-    ctx.fillText("MOVE  WASD  /  ARROWS", 969, 39);
-    const wrongLock = securityLockStates.find((lock) => lock.wrongBeamDetected && !lock.active);
-    const alignedLock = securityLockStates.find((lock) => lock.correctBeamDetected);
-    const beamStatus = wrongLock
-      ? `WRONG COLOR / ${wrongLock.name}`
-      : isExitUnlocked()
-        ? "ALL LOCKS / EXIT OPEN"
-        : alignedLock
-          ? `LOCK ALIGNED / ${alignedLock.name}`
-          : lightBeamStates.playerDetected
-            ? "BEAM  /  CONTACT"
-            : lightBeamStates.active
-              ? "ALIGN BEAM / LOCKS"
-              : "BEAM  /  OFF";
-    ctx.fillStyle = wrongLock
-      ? "#ff7468"
-      : isExitUnlocked()
-        ? "#a5df9a"
-        : alignedLock
-          ? alignedLock.requiredColor
-          : lightBeamStates.playerDetected
-            ? "#ffe5a0"
-            : "#c7c7bd";
-    ctx.fillText(
-      beamStatus,
-      969,
-      55
-    );
-    drawSelectedFilterInfo();
+    drawSelectedPuzzleObjectInfo();
     drawSlagFeedback();
   }
 
-  function drawSelectedFilterInfo() {
+  function drawSelectedPuzzleObjectInfo() {
+    const mirror = mirrorStates.find((item) => item.id === mirrorSystemState.selectedMirrorId);
     const filter = filterStates.find((item) => item.id === filterSystemState.selectedFilterId);
-    if (!filter) return;
+    const feedback = getBeamFeedback();
+    const borderColor = mirror ? "#f0d093" : filter ? filter.color : "#747a77";
     ctx.fillStyle = "rgba(11,14,15,.88)";
     ctx.fillRect(775, 72, 207, 66);
-    ctx.strokeStyle = filter.color;
+    ctx.strokeStyle = borderColor;
     ctx.strokeRect(775.5, 72.5, 206, 65);
     ctx.textAlign = "left";
     ctx.fillStyle = "#d5d4cb";
     ctx.font = "700 8px monospace";
-    ctx.fillText("SELECTED FILTER", 787, 88);
-    ctx.fillStyle = filter.color;
-    ctx.fillRect(787, 97, 8, 24);
-    ctx.fillStyle = "#f2eee2";
-    ctx.font = "700 11px monospace";
-    ctx.fillText(filter.name.toUpperCase(), 803, 108);
-    ctx.fillStyle = "#b9bbb3";
-    ctx.font = "8px monospace";
-    ctx.fillText(
-      `${filter.active ? "ACTIVE" : "BYPASSED"}  /  ${filter.beamDetected ? "BEAM CONNECTED" : "NO BEAM"}`,
-      803,
-      122
-    );
+    ctx.fillText(mirror || filter ? "SELECTED PUZZLE OBJECT" : "PUZZLE OBJECT", 787, 88);
+
+    if (mirror) {
+      const mirrorNumber = mirrorStates.indexOf(mirror) + 1;
+      ctx.save();
+      ctx.translate(793, 108);
+      ctx.rotate(mirror.rotation * Math.PI / 180);
+      ctx.strokeStyle = "#d6e5e3";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(8, 0);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#f2eee2";
+      ctx.font = "700 10px monospace";
+      ctx.fillText(`MIRROR ${mirrorNumber} / ${mirror.rotation}°`, 808, 108);
+      ctx.fillStyle = "#b9bbb3";
+      ctx.font = "8px monospace";
+      ctx.fillText("E ROTATES 45° WHEN NEAR", 808, 121);
+    } else if (filter) {
+      ctx.fillStyle = filter.color;
+      ctx.fillRect(787, 97, 8, 24);
+      ctx.fillStyle = "#f2eee2";
+      ctx.font = "700 10px monospace";
+      ctx.fillText(filter.name.toUpperCase(), 803, 108);
+      ctx.fillStyle = "#b9bbb3";
+      ctx.font = "8px monospace";
+      ctx.fillText(`${filter.active ? "ACTIVE" : "BYPASSED"} / E TO TOGGLE`, 803, 121);
+    } else {
+      ctx.fillStyle = "#8b928f";
+      ctx.font = "700 9px monospace";
+      ctx.fillText("NO MIRROR OR FILTER SELECTED", 787, 108);
+      ctx.font = "8px monospace";
+      ctx.fillText("CLICK AN OBJECT TO INSPECT", 787, 121);
+    }
+    ctx.fillStyle = feedback.color;
+    ctx.font = "700 7px monospace";
+    ctx.fillText(feedback.text, 787, 133);
   }
 
   function renderGame() {
@@ -1512,11 +1540,15 @@
     } else if (gameState.screen === "instructions") {
       screenUi.innerHTML = `
         <section class="info-panel">
-          <p class="panel-kicker">OPERATING MANUAL / 001</p>
-          <h2>Keep your footing.</h2>
-          <p>The foundry is awake, and the molten channels are not forgiving. Walk the furnace floor and learn the halls before the next shift begins.</p>
-          <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move in any direction</span><i>or</i><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
-          <p class="small-note">Phase 1 is a scene-setting prototype. More hazards, tools and halls are coming.</p>
+          <p class="panel-kicker">LEVEL 1 / LIGHT ALIGNMENT CHAMBER</p>
+          <h2>Route the light.</h2>
+          <div class="instruction-list">
+            <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>WASD or arrow keys.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>MIRRORS</strong><span>Click to select; approach and press E to rotate 45°.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">◈</span><p><strong>FILTERS</strong><span>Click to select; approach and press E to toggle color.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>LOCKS</strong><span>Send red to Fire, blue to Water, yellow to Earth.</span></p></div>
+          </div>
+          <p class="small-note">Align all three locks to open the exit. Glowing slag is solid; heed its warning.</p>
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
     } else if (gameState.screen === "levels") {
@@ -1535,11 +1567,24 @@
           </div>
           <button class="ui-button compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
+    } else if (gameState.screen === "paused") {
+      screenUi.innerHTML = `
+        <section class="pause-panel">
+          <p class="panel-kicker">SHIFT PAUSED / LEVEL 1</p>
+          <h2>Light Alignment Chamber</h2>
+          <p>Your mirror and lock progress is preserved.</p>
+          <div class="pause-actions">
+            <button class="ui-button primary" data-action="resume">Resume <span>▶</span></button>
+            <button class="ui-button" data-action="restart">Restart Level <span>↻</span></button>
+            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
+          </div>
+        </section>`;
     } else {
       screenUi.innerHTML = `
         <div class="game-message">
-          <span class="live-dot"></span> SHIFT IN PROGRESS
-          <button class="pause-button" data-action="menu" aria-label="Return to menu">Ⅱ</button>
+          <span class="live-dot"></span><span>SHIFT IN PROGRESS</span>
+          <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
+          <button class="restart-button" data-action="restart" aria-label="Restart level" title="Restart">↻</button>
         </div>
         <div class="movement-panel">
           <span class="movement-label">MOVE</span>
@@ -1558,10 +1603,19 @@
   }
 
   function handleAction(action) {
-    if (action === "start") {
+    if (action === "start" || action === "restart") {
       gameState.screen = "playing";
       Object.assign(playerState, createPlayerState());
+      gameState.keys.clear();
       resetLightPuzzle();
+      slagSystemState.nearbyObstacleId = null;
+      slagSystemState.resetNoticeUntil = 0;
+    } else if (action === "pause" && gameState.screen === "playing") {
+      gameState.screen = "paused";
+      gameState.keys.clear();
+    } else if (action === "resume" && gameState.screen === "paused") {
+      gameState.screen = "playing";
+      gameState.keys.clear();
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
@@ -1573,7 +1627,7 @@
   function gameLoop(timestamp) {
     const deltaSeconds = gameState.lastFrame ? Math.min((timestamp - gameState.lastFrame) / 1000, 0.05) : 0;
     gameState.lastFrame = timestamp;
-    updateGame(deltaSeconds);
+    if (gameState.screen !== "paused") updateGame(deltaSeconds);
     renderGame();
     requestAnimationFrame(gameLoop);
   }
@@ -1599,7 +1653,11 @@
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
     if (key === "e" && !event.repeat && interactWithNearbyObject()) event.preventDefault();
-    if (event.key === "Escape" && gameState.screen !== "menu") handleAction("menu");
+    if (event.key === "Escape") {
+      if (gameState.screen === "playing") handleAction("pause");
+      else if (gameState.screen === "paused") handleAction("resume");
+      else if (gameState.screen !== "menu") handleAction("menu");
+    }
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
