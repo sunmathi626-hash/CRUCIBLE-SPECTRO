@@ -46,9 +46,9 @@
     segments: []
   };
   const mirrorStates = [
-    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
-    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
-    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 0, initialRotation: 0, size: { width: 32, height: 12 }, active: true }
+    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 90, targetRotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 90, targetRotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 0, targetRotation: 0, initialRotation: 0, size: { width: 32, height: 12 }, active: true }
   ];
   const mirrorSystemState = { selectedMirrorId: null, interactionRange: 78 };
   const filterStates = [
@@ -73,7 +73,71 @@
     collidingObstacleIds: new Set()
   };
   const SLAG_WARNING_DISTANCE = 46;
+  const soundSystemState = { muted: false, context: null, unsupportedNotified: false };
+  const SOUND_PRESETS = {
+    ui: { start: 520, end: 760, duration: 0.08, volume: 0.045, type: "triangle" },
+    select: { start: 440, end: 620, duration: 0.07, volume: 0.035, type: "sine" },
+    emitter: { start: 240, end: 680, duration: 0.18, volume: 0.05, type: "triangle" },
+    filter: { start: 760, end: 420, duration: 0.12, volume: 0.045, type: "sine" },
+    mirror: { start: 360, end: 520, duration: 0.14, volume: 0.05, type: "triangle" },
+    lock: { start: 520, end: 1040, duration: 0.26, volume: 0.06, type: "sine" },
+    door: { start: 170, end: 360, duration: 0.42, volume: 0.065, type: "sawtooth" },
+    complete: { start: 660, end: 990, duration: 0.38, volume: 0.06, type: "triangle" }
+  };
   let emitterInstructionElement = null;
+
+  function playSound(name) {
+    if (soundSystemState.muted) return;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      if (!soundSystemState.unsupportedNotified) {
+        console.warn("Web Audio is unavailable; Foundry sound effects are disabled.");
+        soundSystemState.unsupportedNotified = true;
+      }
+      return;
+    }
+
+    if (!soundSystemState.context) {
+      try {
+        soundSystemState.context = new AudioContextConstructor();
+      } catch (error) {
+        console.error("Unable to initialize Foundry sound effects.", error);
+        return;
+      }
+    }
+
+    const audio = soundSystemState.context;
+    if (audio.state === "suspended") {
+      const resume = audio.resume();
+      if (resume && typeof resume.catch === "function") {
+        resume.catch((error) => console.error("Unable to resume Foundry sound effects.", error));
+      }
+    }
+
+    const preset = SOUND_PRESETS[name];
+    if (!preset) throw new Error(`Unknown Foundry sound effect: ${name}`);
+    const now = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const volume = audio.createGain();
+    oscillator.type = preset.type;
+    oscillator.frequency.setValueAtTime(preset.start, now);
+    oscillator.frequency.exponentialRampToValueAtTime(preset.end, now + preset.duration);
+    volume.gain.setValueAtTime(0.0001, now);
+    volume.gain.exponentialRampToValueAtTime(preset.volume, now + 0.015);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + preset.duration);
+    oscillator.connect(volume);
+    volume.connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + preset.duration);
+  }
+
+  function getSoundToggleMarkup(className = "") {
+    const label = soundSystemState.muted ? "Unmute sound effects" : "Mute sound effects";
+    return `<button class="sound-toggle ${className}" data-action="toggle-mute"
+      aria-label="${label}" aria-pressed="${soundSystemState.muted}" title="${label}">
+      ${soundSystemState.muted ? "♫×" : "♫"}
+    </button>`;
+  }
 
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
     return {
@@ -132,6 +196,7 @@
   function updateExitDoor() {
     if (isExitUnlocked() && exitDoorState.openedAt === null) {
       exitDoorState.openedAt = gameState.elapsed;
+      playSound("door");
     }
   }
 
@@ -157,6 +222,7 @@
     gameState.screen = "complete";
     gameState.keys.clear();
     unlockLevel2();
+    playSound("complete");
     renderOverlay();
   }
 
@@ -173,6 +239,7 @@
   function resetLightPuzzle() {
     mirrorStates.forEach((mirror) => {
       mirror.rotation = mirror.initialRotation;
+      mirror.targetRotation = mirror.initialRotation;
       mirror.active = true;
     });
     filterStates.forEach((filter) => {
@@ -227,11 +294,25 @@
 
   function rotateNearbyMirror(mirror) {
     if (!mirror) return false;
-    mirror.rotation = (mirror.rotation + 45) % 360;
+    mirror.targetRotation = (mirror.targetRotation + 45) % 360;
     mirror.active = true;
     mirrorSystemState.selectedMirrorId = mirror.id;
     filterSystemState.selectedFilterId = null;
+    playSound("mirror");
     return true;
+  }
+
+  function updateMirrorAnimations(deltaSeconds) {
+    const maxRotation = 240 * deltaSeconds;
+    mirrorStates.forEach((mirror) => {
+      const difference = ((mirror.targetRotation - mirror.rotation + 540) % 360) - 180;
+      if (Math.abs(difference) <= maxRotation) {
+        mirror.rotation = mirror.targetRotation;
+      } else {
+        const nextRotation = mirror.rotation + Math.sign(difference) * maxRotation;
+        mirror.rotation = (nextRotation % 360 + 360) % 360;
+      }
+    });
   }
 
   function toggleNearbyFilter(filter) {
@@ -239,6 +320,7 @@
     filter.active = !filter.active;
     filterSystemState.selectedFilterId = filter.id;
     mirrorSystemState.selectedMirrorId = null;
+    playSound("filter");
     return true;
   }
 
@@ -267,11 +349,13 @@
     if (filter) {
       filterSystemState.selectedFilterId = filter.id;
       mirrorSystemState.selectedMirrorId = null;
+      playSound("select");
       return;
     }
     const mirror = getMirrorAt(point);
     mirrorSystemState.selectedMirrorId = mirror ? mirror.id : null;
     filterSystemState.selectedFilterId = null;
+    if (mirror) playSound("select");
   }
 
   function getCanvasPoint(event) {
@@ -404,6 +488,7 @@
       if (lock.correctBeamDetected && !lock.active) {
         lock.active = true;
         lock.activatedAt = gameState.elapsed;
+        playSound("lock");
       }
     });
   }
@@ -429,6 +514,7 @@
   function toggleLightEmitter() {
     if (gameState.screen !== "playing" || !isPlayerNearEmitter()) return false;
     lightBeamStates.active = !lightBeamStates.active;
+    playSound("emitter");
     return true;
   }
 
