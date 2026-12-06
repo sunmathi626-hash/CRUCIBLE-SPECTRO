@@ -38,6 +38,12 @@
     { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 45, size: { width: 32, height: 12 }, active: true }
   ];
   const mirrorSystemState = { selectedMirrorId: null, interactionRange: 78 };
+  const filterStates = [
+    { id: "filter-red", name: "Red Filter", position: { x: 150, y: 394 }, size: { width: 24, height: 34 }, color: "#ff5158", active: true, beamDetected: false },
+    { id: "filter-blue", name: "Blue Filter", position: { x: 280, y: 340 }, size: { width: 34, height: 24 }, color: "#55a9ff", active: true, beamDetected: false },
+    { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: true, beamDetected: false }
+  ];
+  const filterSystemState = { selectedFilterId: null, interactionRange: 72 };
   let emitterInstructionElement = null;
 
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
@@ -76,11 +82,20 @@
     };
   }
 
+  function getFilterBounds(filter) {
+    return {
+      x: filter.position.x - filter.size.width / 2,
+      y: filter.position.y - filter.size.height / 2,
+      width: filter.size.width,
+      height: filter.size.height
+    };
+  }
+
   function getLevelCollisionRects() {
     return LEVEL_SOLIDS.concat(mirrorStates.map(getMirrorBounds));
   }
 
-  function getNearbyMirror() {
+  function getNearbyMirrorEntry() {
     const playerRight = playerState.x + playerState.width;
     const playerBottom = playerState.y + playerState.height;
     const nearbyMirrors = mirrorStates.map((mirror) => {
@@ -91,17 +106,41 @@
     }).filter((entry) => entry.distance <= mirrorSystemState.interactionRange);
 
     const selected = nearbyMirrors.find((entry) => entry.mirror.id === mirrorSystemState.selectedMirrorId);
-    if (selected) return selected.mirror;
+    if (selected) return selected;
     nearbyMirrors.sort((first, second) => first.distance - second.distance);
-    return nearbyMirrors.length ? nearbyMirrors[0].mirror : null;
+    return nearbyMirrors.length ? nearbyMirrors[0] : null;
   }
 
-  function rotateNearbyMirror() {
-    const mirror = getNearbyMirror();
+  function getNearbyFilterEntry() {
+    const playerRight = playerState.x + playerState.width;
+    const playerBottom = playerState.y + playerState.height;
+    const nearbyFilters = filterStates.map((filter) => {
+      const bounds = getFilterBounds(filter);
+      const dx = Math.max(bounds.x - playerRight, 0, playerState.x - (bounds.x + bounds.width));
+      const dy = Math.max(bounds.y - playerBottom, 0, playerState.y - (bounds.y + bounds.height));
+      return { filter, distance: Math.hypot(dx, dy) };
+    }).filter((entry) => entry.distance <= filterSystemState.interactionRange);
+
+    const selected = nearbyFilters.find((entry) => entry.filter.id === filterSystemState.selectedFilterId);
+    if (selected) return selected;
+    nearbyFilters.sort((first, second) => first.distance - second.distance);
+    return nearbyFilters.length ? nearbyFilters[0] : null;
+  }
+
+  function rotateNearbyMirror(mirror) {
     if (!mirror) return false;
     mirror.rotation = (mirror.rotation + 45) % 360;
     mirror.active = true;
     mirrorSystemState.selectedMirrorId = mirror.id;
+    filterSystemState.selectedFilterId = null;
+    return true;
+  }
+
+  function toggleNearbyFilter(filter) {
+    if (!filter) return false;
+    filter.active = !filter.active;
+    filterSystemState.selectedFilterId = filter.id;
+    mirrorSystemState.selectedMirrorId = null;
     return true;
   }
 
@@ -117,9 +156,24 @@
     });
   }
 
-  function selectMirrorAt(point) {
-    const selected = getMirrorAt(point);
-    mirrorSystemState.selectedMirrorId = selected ? selected.id : null;
+  function getFilterAt(point) {
+    return filterStates.find((filter) => {
+      const bounds = getFilterBounds(filter);
+      return point.x >= bounds.x - 6 && point.x <= bounds.x + bounds.width + 6 &&
+        point.y >= bounds.y - 6 && point.y <= bounds.y + bounds.height + 6;
+    });
+  }
+
+  function selectPuzzleObjectAt(point) {
+    const filter = getFilterAt(point);
+    if (filter) {
+      filterSystemState.selectedFilterId = filter.id;
+      mirrorSystemState.selectedMirrorId = null;
+      return;
+    }
+    const mirror = getMirrorAt(point);
+    mirrorSystemState.selectedMirrorId = mirror ? mirror.id : null;
+    filterSystemState.selectedFilterId = null;
   }
 
   function getCanvasPoint(event) {
@@ -213,15 +267,31 @@
     let direction = { x: lightBeamStates.direction.x, y: lightBeamStates.direction.y };
     let remaining = lightBeamStates.length;
     let reflections = 0;
+    let currentColor = lightBeamStates.color;
+    const processedFilters = new Set();
+    filterStates.forEach((filter) => {
+      filter.beamDetected = false;
+    });
 
     while (remaining > 0.1 && reflections < mirrorStates.length * 2) {
       let nearestDistance = Math.min(remaining, getRayBoundaryDistance(origin, direction));
       let hitMirror = null;
+      let hitFilter = null;
       for (const solid of LEVEL_SOLIDS) {
         const distance = rayRectangleDistance(origin, direction, solid);
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
+          hitFilter = null;
+        }
+      }
+      for (const filter of filterStates) {
+        if (processedFilters.has(filter.id)) continue;
+        const distance = rayRectangleDistance(origin, direction, getFilterBounds(filter));
+        if (distance > 1e-5 && distance < nearestDistance) {
+          nearestDistance = distance;
+          hitMirror = null;
+          hitFilter = filter;
         }
       }
       for (const mirror of mirrorStates) {
@@ -230,6 +300,7 @@
         if (hit && hit.distance < nearestDistance) {
           nearestDistance = hit.distance;
           hitMirror = mirror;
+          hitFilter = null;
         }
       }
 
@@ -237,8 +308,19 @@
         x: origin.x + direction.x * nearestDistance,
         y: origin.y + direction.y * nearestDistance
       };
-      segments.push({ start: origin, end });
+      segments.push({ start: origin, end, color: currentColor });
       remaining -= nearestDistance;
+      if (hitFilter) {
+        hitFilter.beamDetected = true;
+        processedFilters.add(hitFilter.id);
+        if (hitFilter.active) currentColor = hitFilter.color;
+        origin = {
+          x: end.x + direction.x * 0.01,
+          y: end.y + direction.y * 0.01
+        };
+        remaining -= 0.01;
+        continue;
+      }
       if (!hitMirror) break;
 
       direction = reflectDirection(direction, hitMirror.rotation);
@@ -280,11 +362,15 @@
   }
 
   function isPlayerNearEmitter() {
+    return getEmitterDistance() <= LIGHT_EMITTER.interactionRange;
+  }
+
+  function getEmitterDistance() {
     const playerCenterX = playerState.x + playerState.width / 2;
     const playerCenterY = playerState.y + playerState.height / 2;
     const emitterCenterX = LIGHT_EMITTER.x + LIGHT_EMITTER.width / 2;
     const emitterCenterY = LIGHT_EMITTER.y + LIGHT_EMITTER.height / 2;
-    return Math.hypot(playerCenterX - emitterCenterX, playerCenterY - emitterCenterY) <= LIGHT_EMITTER.interactionRange;
+    return Math.hypot(playerCenterX - emitterCenterX, playerCenterY - emitterCenterY);
   }
 
   function toggleLightEmitter() {
@@ -295,32 +381,71 @@
 
   function interactWithNearbyObject() {
     if (gameState.screen !== "playing") return false;
-    return rotateNearbyMirror() || toggleLightEmitter();
+    const nearbyMirror = getNearbyMirrorEntry();
+    const nearbyFilter = getNearbyFilterEntry();
+    const emitterDistance = getEmitterDistance();
+    const emitterIsNearby = emitterDistance <= LIGHT_EMITTER.interactionRange;
+    if (nearbyFilter && nearbyFilter.filter.id === filterSystemState.selectedFilterId) {
+      return toggleNearbyFilter(nearbyFilter.filter);
+    }
+    if (nearbyMirror && nearbyMirror.mirror.id === mirrorSystemState.selectedMirrorId) {
+      return rotateNearbyMirror(nearbyMirror.mirror);
+    }
+    const filterIsNearest = nearbyFilter &&
+      nearbyFilter.distance <= (nearbyMirror ? nearbyMirror.distance : Infinity) &&
+      nearbyFilter.distance <= (emitterIsNearby ? emitterDistance : Infinity);
+    if (filterIsNearest) {
+      return toggleNearbyFilter(nearbyFilter.filter);
+    }
+    const mirrorIsNearest = nearbyMirror &&
+      nearbyMirror.distance <= (emitterIsNearby ? emitterDistance : Infinity);
+    if (mirrorIsNearest) return rotateNearbyMirror(nearbyMirror.mirror);
+    return toggleLightEmitter();
   }
 
   function getInteractionInstruction() {
-    const nearbyMirror = getNearbyMirror();
-    if (nearbyMirror) return `E Rotate ${nearbyMirror.id.replace("-", " ")} 45° · click to select`;
-    if (isPlayerNearEmitter()) {
-      return lightBeamStates.active
-        ? "E Deactivate emitter · click a mirror"
-        : "E Activate emitter · click a mirror";
+    const nearbyMirror = getNearbyMirrorEntry();
+    const nearbyFilter = getNearbyFilterEntry();
+    const emitterDistance = getEmitterDistance();
+    if (nearbyFilter && nearbyFilter.filter.id === filterSystemState.selectedFilterId) {
+      return `E ${nearbyFilter.filter.active ? "Disable" : "Enable"} ${nearbyFilter.filter.name} · click for info`;
     }
+    if (nearbyMirror && nearbyMirror.mirror.id === mirrorSystemState.selectedMirrorId) {
+      return `E Rotate ${nearbyMirror.mirror.id.replace("-", " ")} 45° · click to select`;
+    }
+    const emitterIsNearest = emitterDistance <= LIGHT_EMITTER.interactionRange &&
+      emitterDistance <= (nearbyMirror ? nearbyMirror.distance : Infinity) &&
+      emitterDistance <= (nearbyFilter ? nearbyFilter.distance : Infinity);
+    if (emitterIsNearest) {
+      return lightBeamStates.active
+        ? "E Deactivate emitter · click a filter or mirror"
+        : "E Activate emitter · click a filter or mirror";
+    }
+    if (nearbyFilter && (!nearbyMirror || nearbyFilter.distance <= nearbyMirror.distance)) {
+      return `E ${nearbyFilter.filter.active ? "Disable" : "Enable"} ${nearbyFilter.filter.name} · click for info`;
+    }
+    if (nearbyMirror) return `E Rotate ${nearbyMirror.mirror.id.replace("-", " ")} 45° · click to select`;
+    const selectedFilter = filterStates.find((filter) => filter.id === filterSystemState.selectedFilterId);
+    if (selectedFilter) return `Selected ${selectedFilter.name} · approach to toggle`;
     const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
     if (selectedMirror) return `Selected ${selectedMirror.id.replace("-", " ")} · move closer · click to select`;
-    return "Click mirror to select · E to rotate nearby";
+    return "Click a filter or mirror to select";
   }
 
   function updateInteractionPrompt() {
     if (!emitterInstructionElement) return;
-    const nearby = Boolean(getNearbyMirror()) || isPlayerNearEmitter();
+    const nearby = Boolean(getNearbyMirrorEntry()) || Boolean(getNearbyFilterEntry()) || isPlayerNearEmitter();
     const message = getInteractionInstruction();
     if (emitterInstructionElement.textContent !== message) {
       emitterInstructionElement.textContent = message;
     }
     emitterInstructionElement.parentElement.classList.toggle("is-nearby", nearby);
-    emitterInstructionElement.parentElement.classList.toggle("is-active", lightBeamStates.active);
-    emitterInstructionElement.parentElement.classList.toggle("has-selection", Boolean(mirrorSystemState.selectedMirrorId));
+    const selectedFilter = filterStates.find((filter) => filter.id === filterSystemState.selectedFilterId);
+    emitterInstructionElement.parentElement.classList.toggle("is-active", lightBeamStates.active || Boolean(selectedFilter && selectedFilter.active));
+    emitterInstructionElement.parentElement.classList.toggle(
+      "has-selection",
+      Boolean(mirrorSystemState.selectedMirrorId || filterSystemState.selectedFilterId)
+    );
   }
 
   function movePlayerAxis(player, amount, axis, solids) {
@@ -697,8 +822,8 @@
       const pulse = 0.72 + (Math.sin(time * 8 + index * 0.8) + 1) * 0.12;
       const gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
       gradient.addColorStop(0, "rgba(255,255,224,.96)");
-      gradient.addColorStop(0.08, lightBeamStates.color);
-      gradient.addColorStop(1, "rgba(255,163,72,.72)");
+      gradient.addColorStop(0.08, segment.color);
+      gradient.addColorStop(1, segment.color);
 
       ctx.save();
       ctx.lineCap = "round";
@@ -706,7 +831,7 @@
       ctx.moveTo(start.x, start.y);
       ctx.lineTo(end.x, end.y);
       ctx.globalAlpha = pulse * 0.42;
-      ctx.strokeStyle = lightBeamStates.color;
+      ctx.strokeStyle = segment.color;
       ctx.lineWidth = 19;
       ctx.shadowColor = lightBeamStates.color;
       ctx.shadowBlur = 24;
@@ -730,6 +855,65 @@
       );
       ctx.fill();
       ctx.restore();
+    });
+  }
+
+  function drawFilters(time) {
+    filterStates.forEach((filter, index) => {
+      const { width, height } = filter.size;
+      const selected = filter.id === filterSystemState.selectedFilterId;
+      const intensity = filter.beamDetected ? 0.9 + (Math.sin(time * 7 + index) + 1) * 0.1 : 0.48;
+      const bounds = getFilterBounds(filter);
+
+      ctx.save();
+      ctx.shadowColor = filter.color;
+      ctx.shadowBlur = filter.active ? (filter.beamDetected ? 25 : 12) : 3;
+      ctx.fillStyle = "#14191b";
+      ctx.fillRect(bounds.x - 4, bounds.y - 4, width + 8, height + 8);
+      ctx.strokeStyle = selected ? "#fff0bc" : filter.color;
+      ctx.lineWidth = selected ? 2 : 1;
+      ctx.strokeRect(bounds.x - 4, bounds.y - 4, width + 8, height + 8);
+
+      ctx.globalAlpha = filter.active ? intensity * 0.55 : 0.16;
+      ctx.fillStyle = filter.color;
+      ctx.fillRect(bounds.x, bounds.y, width, height);
+      ctx.globalAlpha = filter.active ? 0.86 : 0.42;
+      ctx.strokeStyle = "#f4f3e7";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (width < height) {
+        ctx.moveTo(filter.position.x - width * 0.27, bounds.y + 4);
+        ctx.lineTo(filter.position.x - width * 0.27, bounds.y + height - 4);
+        ctx.moveTo(filter.position.x + width * 0.27, bounds.y + 4);
+        ctx.lineTo(filter.position.x + width * 0.27, bounds.y + height - 4);
+      } else {
+        ctx.moveTo(bounds.x + 4, filter.position.y - height * 0.27);
+        ctx.lineTo(bounds.x + width - 4, filter.position.y - height * 0.27);
+        ctx.moveTo(bounds.x + 4, filter.position.y + height * 0.27);
+        ctx.lineTo(bounds.x + width - 4, filter.position.y + height * 0.27);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#fff8e4";
+      ctx.font = "700 10px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(filter.name.charAt(0), filter.position.x, filter.position.y);
+      ctx.textBaseline = "alphabetic";
+      ctx.restore();
+
+      if (selected) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,240,188,.9)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(bounds.x - 8, bounds.y - 8, width + 16, height + 16);
+        ctx.restore();
+      }
+      ctx.fillStyle = selected ? "#fff0bc" : filter.color;
+      ctx.font = "700 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(filter.name.toUpperCase(), filter.position.x, bounds.y - 9);
     });
   }
 
@@ -928,12 +1112,39 @@
       969,
       55
     );
+    drawSelectedFilterInfo();
+  }
+
+  function drawSelectedFilterInfo() {
+    const filter = filterStates.find((item) => item.id === filterSystemState.selectedFilterId);
+    if (!filter) return;
+    ctx.fillStyle = "rgba(11,14,15,.88)";
+    ctx.fillRect(775, 72, 207, 66);
+    ctx.strokeStyle = filter.color;
+    ctx.strokeRect(775.5, 72.5, 206, 65);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#d5d4cb";
+    ctx.font = "700 8px monospace";
+    ctx.fillText("SELECTED FILTER", 787, 88);
+    ctx.fillStyle = filter.color;
+    ctx.fillRect(787, 97, 8, 24);
+    ctx.fillStyle = "#f2eee2";
+    ctx.font = "700 11px monospace";
+    ctx.fillText(filter.name.toUpperCase(), 803, 108);
+    ctx.fillStyle = "#b9bbb3";
+    ctx.font = "8px monospace";
+    ctx.fillText(
+      `${filter.active ? "ACTIVE" : "BYPASSED"}  /  ${filter.beamDetected ? "BEAM CONNECTED" : "NO BEAM"}`,
+      803,
+      122
+    );
   }
 
   function renderGame() {
     drawBackgroundLayer(gameState.elapsed);
     drawLightBeam(lightBeamStates.animationTime);
     drawMirrors(gameState.elapsed);
+    drawFilters(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -954,6 +1165,9 @@
     gameState.elapsed += deltaSeconds;
     lightBeamStates.animationTime += deltaSeconds;
     lightBeamStates.segments = lightBeamStates.active ? traceLightBeam() : [];
+    if (!lightBeamStates.active) filterStates.forEach((filter) => {
+      filter.beamDetected = false;
+    });
     if (gameState.screen === "playing") {
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevelCollisionRects());
       lightBeamStates.playerDetected = isPlayerInLightBeam();
@@ -1054,14 +1268,15 @@
   });
   canvas.addEventListener("click", (event) => {
     if (gameState.screen !== "playing") return;
-    selectMirrorAt(getCanvasPoint(event));
+    selectPuzzleObjectAt(getCanvasPoint(event));
   });
   canvas.addEventListener("mousemove", (event) => {
     if (gameState.screen !== "playing") {
       canvas.style.cursor = "default";
       return;
     }
-    canvas.style.cursor = getMirrorAt(getCanvasPoint(event)) ? "pointer" : "default";
+    const point = getCanvasPoint(event);
+    canvas.style.cursor = getFilterAt(point) || getMirrorAt(point) ? "pointer" : "default";
   });
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
