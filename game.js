@@ -201,7 +201,10 @@
     if (direction.x < -1e-8) distances.push((0 - origin.x) / direction.x);
     if (direction.y > 1e-8) distances.push((PLAY_AREA.floor - origin.y) / direction.y);
     if (direction.y < -1e-8) distances.push((PLAY_AREA.top - origin.y) / direction.y);
-    return Math.min(...distances.filter((distance) => distance > 1e-5));
+    const forwardDistances = distances.filter((distance) => distance >= -1e-5).map((distance) =>
+      Math.max(0, distance)
+    );
+    return Math.min(...forwardDistances);
   }
 
   function traceLightBeam() {
