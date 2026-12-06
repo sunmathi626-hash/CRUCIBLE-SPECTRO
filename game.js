@@ -6,6 +6,8 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
   const screenUi = document.getElementById("screen-ui");
+  const Collision = window.FoundryCollision;
+  if (!Collision) throw new Error("FoundryCollision must be loaded before game.js");
 
   const PLAYER_SPEED = 210;
   const PLAYER_ACCELERATION = 1500;
@@ -55,7 +57,11 @@
     { id: "slag-2", x: 576, y: 410, width: 26, height: 20, active: true },
     { id: "slag-3", x: 820, y: 410, width: 30, height: 20, active: true }
   ];
-  const slagSystemState = { nearbyObstacleId: null, resetNoticeUntil: 0 };
+  const slagSystemState = {
+    nearbyObstacleId: null,
+    resetNoticeUntil: 0,
+    collidingObstacleIds: new Set()
+  };
   const SLAG_WARNING_DISTANCE = 46;
   let emitterInstructionElement = null;
 
@@ -74,31 +80,8 @@
     };
   }
 
-  function rectanglesOverlap(first, second) {
-    return first.x < second.x + second.width &&
-      first.x + first.width > second.x &&
-      first.y < second.y + second.height &&
-      first.y + first.height > second.y;
-  }
-
-  function rectangleDistance(first, second) {
-    const dx = Math.max(second.x - (first.x + first.width), first.x - (second.x + second.width), 0);
-    const dy = Math.max(second.y - (first.y + first.height), first.y - (second.y + second.height), 0);
-    return Math.hypot(dx, dy);
-  }
-
   function getMirrorBounds(mirror) {
-    const radians = mirror.rotation * Math.PI / 180;
-    const halfWidth = mirror.size.width / 2;
-    const halfHeight = mirror.size.height / 2;
-    const extentX = Math.abs(Math.cos(radians)) * halfWidth + Math.abs(Math.sin(radians)) * halfHeight;
-    const extentY = Math.abs(Math.sin(radians)) * halfWidth + Math.abs(Math.cos(radians)) * halfHeight;
-    return {
-      x: mirror.position.x - extentX,
-      y: mirror.position.y - extentY,
-      width: extentX * 2,
-      height: extentY * 2
-    };
+    return Collision.rotatedRectangleBounds(mirror.position, mirror.size, mirror.rotation);
   }
 
   function getFilterBounds(filter) {
@@ -111,7 +94,9 @@
   }
 
   function getLevelCollisionRects() {
-    return getEnvironmentSolids().concat(mirrorStates.map(getMirrorBounds));
+    return getEnvironmentSolids().concat(
+      mirrorStates.filter((mirror) => mirror.active).map(getMirrorBounds)
+    );
   }
 
   function getEnvironmentSolids() {
@@ -152,14 +137,16 @@
   }
 
   function getNearbyMirrorEntry() {
-    const playerRight = playerState.x + playerState.width;
-    const playerBottom = playerState.y + playerState.height;
+    const playerBounds = {
+      x: playerState.x,
+      y: playerState.y,
+      width: playerState.width,
+      height: playerState.height
+    };
     const nearbyMirrors = mirrorStates.map((mirror) => {
       const bounds = getMirrorBounds(mirror);
-      const dx = Math.max(bounds.x - playerRight, 0, playerState.x - (bounds.x + bounds.width));
-      const dy = Math.max(bounds.y - playerBottom, 0, playerState.y - (bounds.y + bounds.height));
-      return { mirror, distance: Math.hypot(dx, dy) };
-    }).filter((entry) => entry.distance <= mirrorSystemState.interactionRange);
+      return { mirror, distance: Collision.rectangleDistance(playerBounds, bounds) };
+    }).filter((entry) => entry.mirror.active && entry.distance <= mirrorSystemState.interactionRange);
 
     const selected = nearbyMirrors.find((entry) => entry.mirror.id === mirrorSystemState.selectedMirrorId);
     if (selected) return selected;
@@ -172,9 +159,13 @@
     const playerBottom = playerState.y + playerState.height;
     const nearbyFilters = filterStates.map((filter) => {
       const bounds = getFilterBounds(filter);
-      const dx = Math.max(bounds.x - playerRight, 0, playerState.x - (bounds.x + bounds.width));
-      const dy = Math.max(bounds.y - playerBottom, 0, playerState.y - (bounds.y + bounds.height));
-      return { filter, distance: Math.hypot(dx, dy) };
+      return {
+        filter,
+        distance: Collision.rectangleDistance(
+          { x: playerState.x, y: playerState.y, width: playerState.width, height: playerState.height },
+          bounds
+        )
+      };
     }).filter((entry) => entry.distance <= filterSystemState.interactionRange);
 
     const selected = nearbyFilters.find((entry) => entry.filter.id === filterSystemState.selectedFilterId);
@@ -202,13 +193,13 @@
 
   function getMirrorAt(point) {
     return mirrorStates.find((mirror) => {
-      const radians = -mirror.rotation * Math.PI / 180;
-      const dx = point.x - mirror.position.x;
-      const dy = point.y - mirror.position.y;
-      const localX = dx * Math.cos(radians) - dy * Math.sin(radians);
-      const localY = dx * Math.sin(radians) + dy * Math.cos(radians);
-      return Math.abs(localX) <= mirror.size.width / 2 + 6 &&
-        Math.abs(localY) <= mirror.size.height / 2 + 6;
+      return mirror.active && Collision.pointInRotatedRectangle(
+        point,
+        mirror.position,
+        mirror.size,
+        mirror.rotation,
+        6
+      );
     });
   }
 
@@ -240,71 +231,6 @@
     };
   }
 
-  function crossProduct(first, second) {
-    return first.x * second.y - first.y * second.x;
-  }
-
-  function rayRectangleDistance(origin, direction, rectangle) {
-    let entry = -Infinity;
-    let exit = Infinity;
-    const axes = [
-      { position: origin.x, direction: direction.x, min: rectangle.x, max: rectangle.x + rectangle.width },
-      { position: origin.y, direction: direction.y, min: rectangle.y, max: rectangle.y + rectangle.height }
-    ];
-
-    for (const axis of axes) {
-      if (Math.abs(axis.direction) < 1e-8) {
-        if (axis.position < axis.min || axis.position > axis.max) return Infinity;
-        continue;
-      }
-      let near = (axis.min - axis.position) / axis.direction;
-      let far = (axis.max - axis.position) / axis.direction;
-      if (near > far) [near, far] = [far, near];
-      entry = Math.max(entry, near);
-      exit = Math.min(exit, far);
-      if (entry > exit) return Infinity;
-    }
-
-    if (exit <= 1e-5) return Infinity;
-    return entry > 1e-5 ? entry : exit;
-  }
-
-  function rayMirrorIntersection(origin, direction, mirror, maxDistance) {
-    const radians = mirror.rotation * Math.PI / 180;
-    const surface = { x: Math.cos(radians), y: Math.sin(radians) };
-    const offset = {
-      x: mirror.position.x - origin.x,
-      y: mirror.position.y - origin.y
-    };
-    const denominator = crossProduct(direction, surface);
-    if (Math.abs(denominator) < 1e-8) return null;
-
-    const distance = crossProduct(offset, surface) / denominator;
-    const alongMirror = crossProduct(offset, direction) / denominator;
-    if (distance <= 1e-5 || distance > maxDistance || Math.abs(alongMirror) > mirror.size.width / 2) {
-      return null;
-    }
-    return {
-      distance,
-      point: {
-        x: origin.x + direction.x * distance,
-        y: origin.y + direction.y * distance
-      }
-    };
-  }
-
-  function reflectDirection(direction, rotation) {
-    const radians = rotation * Math.PI / 180;
-    const normal = { x: -Math.sin(radians), y: Math.cos(radians) };
-    const projection = direction.x * normal.x + direction.y * normal.y;
-    const reflected = {
-      x: direction.x - 2 * projection * normal.x,
-      y: direction.y - 2 * projection * normal.y
-    };
-    const magnitude = Math.hypot(reflected.x, reflected.y);
-    return { x: reflected.x / magnitude, y: reflected.y / magnitude };
-  }
-
   function getRayBoundaryDistance(origin, direction) {
     const distances = [];
     if (direction.x > 1e-8) distances.push((WIDTH - origin.x) / direction.x);
@@ -333,7 +259,7 @@
       let hitMirror = null;
       let hitFilter = null;
       for (const solid of getEnvironmentSolids()) {
-        const distance = rayRectangleDistance(origin, direction, solid);
+        const distance = Collision.rayRectangleDistance(origin, direction, solid);
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
@@ -347,7 +273,7 @@
           origin.y > bounds.y + 1e-5 &&
           origin.y < bounds.y + bounds.height - 1e-5;
         if (originInside) continue;
-        const distance = rayRectangleDistance(origin, direction, bounds);
+        const distance = Collision.rayRectangleDistance(origin, direction, bounds);
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
@@ -356,7 +282,7 @@
       }
       for (const mirror of mirrorStates) {
         if (!mirror.active) continue;
-        const hit = rayMirrorIntersection(origin, direction, mirror, nearestDistance);
+        const hit = Collision.rayMirrorIntersection(origin, direction, mirror, nearestDistance);
         if (hit && hit.distance < nearestDistance) {
           nearestDistance = hit.distance;
           hitMirror = mirror;
@@ -382,7 +308,7 @@
       }
       if (!hitMirror) break;
 
-      direction = reflectDirection(direction, hitMirror.rotation);
+      direction = Collision.reflectDirection(direction, hitMirror.rotation);
       origin = {
         x: end.x + direction.x * 0.01,
         y: end.y + direction.y * 0.01
@@ -391,27 +317,6 @@
       reflections += 1;
     }
     return segments;
-  }
-
-  function segmentIntersectsRectangle(segment, rectangle, thickness) {
-    const expanded = {
-      x: rectangle.x - thickness / 2,
-      y: rectangle.y - thickness / 2,
-      width: rectangle.width + thickness,
-      height: rectangle.height + thickness
-    };
-    const startInside = segment.start.x >= expanded.x &&
-      segment.start.x <= expanded.x + expanded.width &&
-      segment.start.y >= expanded.y &&
-      segment.start.y <= expanded.y + expanded.height;
-    if (startInside) return true;
-
-    const deltaX = segment.end.x - segment.start.x;
-    const deltaY = segment.end.y - segment.start.y;
-    const length = Math.hypot(deltaX, deltaY);
-    if (length <= 1e-5) return false;
-    const direction = { x: deltaX / length, y: deltaY / length };
-    return rayRectangleDistance(segment.start, direction, expanded) <= length + 1e-5;
   }
 
   function getSecurityLockBounds(lock) {
@@ -427,7 +332,11 @@
     securityLockStates.forEach((lock) => {
       const beamSegments = gameState.screen === "playing" && lightBeamStates.active
         ? lightBeamStates.segments.filter((segment) =>
-          segmentIntersectsRectangle(segment, getSecurityLockBounds(lock), lightBeamStates.thickness)
+          Collision.segmentIntersectsRectangle(
+            segment,
+            getSecurityLockBounds(lock),
+            lightBeamStates.thickness
+          )
         )
         : [];
       lock.beamDetected = beamSegments.length > 0;
@@ -444,7 +353,7 @@
 
   function isPlayerInLightBeam() {
     return lightBeamStates.active && lightBeamStates.segments.some((segment) =>
-      segmentIntersectsRectangle(segment, playerState, lightBeamStates.thickness)
+      Collision.segmentIntersectsRectangle(segment, playerState, lightBeamStates.thickness)
     );
   }
 
@@ -549,24 +458,39 @@
     };
     const nearby = slagObstacleStates.map((obstacle) => ({
       obstacle,
-      distance: rectangleDistance(playerBounds, obstacle)
+      distance: Collision.rectangleDistance(playerBounds, obstacle)
     })).filter((entry) => entry.obstacle.active && entry.distance <= SLAG_WARNING_DISTANCE);
     nearby.sort((first, second) => first.distance - second.distance);
     slagSystemState.nearbyObstacleId = nearby.length ? nearby[0].obstacle.id : null;
   }
 
-  function movePlayerAxis(player, amount, axis, solids) {
-    if (amount === 0) return;
-    player[axis] += amount;
-    for (const solid of solids) {
-      if (!rectanglesOverlap(player, solid)) continue;
-      if (slagObstacleStates.includes(solid)) showSlagResetMessage();
-      if (axis === "x") {
-        player.x = amount > 0 ? solid.x - player.width : solid.x + solid.width;
-        player.velocityX = 0;
-      } else {
-        player.y = amount > 0 ? solid.y - player.height : solid.y + solid.height;
-        player.velocityY = 0;
+  function movePlayerAxis(player, amount, axis, solids, slagContacts) {
+    const stepCount = Math.max(1, Math.ceil(Math.abs(amount) / 8));
+    const step = amount / stepCount;
+    for (let index = 0; index < stepCount; index += 1) {
+      player[axis] += step;
+      for (const solid of solids) {
+        if (!Collision.rectanglesOverlap(player, solid)) continue;
+        const slag = slagObstacleStates.find((obstacle) => obstacle === solid);
+        if (slag) slagContacts.add(slag.id);
+        if (axis === "x") {
+          const direction = amount > 0
+            ? -1
+            : amount < 0
+              ? 1
+              : player.x + player.width / 2 < solid.x + solid.width / 2 ? -1 : 1;
+          player.x = direction < 0 ? solid.x - player.width : solid.x + solid.width;
+          player.velocityX = 0;
+        } else {
+          const direction = amount > 0
+            ? -1
+            : amount < 0
+              ? 1
+              : player.y + player.height / 2 < solid.y + solid.height / 2 ? -1 : 1;
+          player.y = direction < 0 ? solid.y - player.height : solid.y + solid.height;
+          player.velocityY = 0;
+        }
+        return;
       }
     }
   }
@@ -594,8 +518,13 @@
     if (Math.abs(player.velocityY) < 0.1) player.velocityY = 0;
 
     if (horizontal !== 0) player.direction = horizontal < 0 ? "left" : "right";
-    movePlayerAxis(player, player.velocityX * deltaSeconds, "x", solids);
-    movePlayerAxis(player, player.velocityY * deltaSeconds, "y", solids);
+    const slagContacts = new Set();
+    movePlayerAxis(player, player.velocityX * deltaSeconds, "x", solids, slagContacts);
+    movePlayerAxis(player, player.velocityY * deltaSeconds, "y", solids, slagContacts);
+    slagContacts.forEach((id) => {
+      if (!slagSystemState.collidingObstacleIds.has(id)) showSlagResetMessage();
+    });
+    slagSystemState.collidingObstacleIds = slagContacts;
 
     const boundedX = Math.max(PLAY_AREA.left, Math.min(PLAY_AREA.right - player.width, player.x));
     const boundedY = Math.max(PLAY_AREA.top, Math.min(PLAY_AREA.floor - player.height, player.y));
@@ -644,7 +573,7 @@
     createState: createPlayerState,
     update: updatePlayer,
     draw: drawPlayerSprite,
-    collides: rectanglesOverlap
+    collides: Collision.rectanglesOverlap
   });
   window.FoundryPlayerSystem = PlayerSystem;
   const playerState = createPlayerState();
@@ -1611,6 +1540,7 @@
       resetLightPuzzle();
       slagSystemState.nearbyObstacleId = null;
       slagSystemState.resetNoticeUntil = 0;
+      slagSystemState.collidingObstacleIds.clear();
     } else if (action === "pause" && gameState.screen === "playing") {
       gameState.screen = "paused";
       gameState.keys.clear();
