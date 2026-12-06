@@ -105,8 +105,8 @@
     return true;
   }
 
-  function selectMirrorAt(point) {
-    const selected = mirrorStates.find((mirror) => {
+  function getMirrorAt(point) {
+    return mirrorStates.find((mirror) => {
       const radians = -mirror.rotation * Math.PI / 180;
       const dx = point.x - mirror.position.x;
       const dy = point.y - mirror.position.y;
@@ -115,7 +115,19 @@
       return Math.abs(localX) <= mirror.size.width / 2 + 6 &&
         Math.abs(localY) <= mirror.size.height / 2 + 6;
     });
+  }
+
+  function selectMirrorAt(point) {
+    const selected = getMirrorAt(point);
     mirrorSystemState.selectedMirrorId = selected ? selected.id : null;
+  }
+
+  function getCanvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
+      y: (event.clientY - bounds.top) * HEIGHT / bounds.height
+    };
   }
 
   function crossProduct(first, second) {
@@ -725,11 +737,11 @@
       ctx.save();
       ctx.translate(mirror.position.x, mirror.position.y);
       ctx.rotate(mirror.rotation * Math.PI / 180);
-      ctx.shadowColor = selected ? "#ffe39b" : "#71cbd0";
+      ctx.shadowColor = selected ? "#ffe39b" : mirror.active ? "#71cbd0" : "#394346";
       ctx.shadowBlur = selected ? 20 : 5;
       ctx.fillStyle = "#171c1e";
       ctx.fillRect(-width / 2, -height / 2, width, height);
-      ctx.strokeStyle = selected ? "#ffd789" : "#7c9698";
+      ctx.strokeStyle = selected ? "#ffd789" : mirror.active ? "#7c9698" : "#424a4b";
       ctx.lineWidth = selected ? 3 : 2;
       ctx.strokeRect(-width / 2, -height / 2, width, height);
 
@@ -1039,12 +1051,14 @@
   });
   canvas.addEventListener("click", (event) => {
     if (gameState.screen !== "playing") return;
-    const bounds = canvas.getBoundingClientRect();
-    const point = {
-      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
-      y: (event.clientY - bounds.top) * HEIGHT / bounds.height
-    };
-    selectMirrorAt(point);
+    selectMirrorAt(getCanvasPoint(event));
+  });
+  canvas.addEventListener("mousemove", (event) => {
+    if (gameState.screen !== "playing") {
+      canvas.style.cursor = "default";
+      return;
+    }
+    canvas.style.cursor = getMirrorAt(getCanvasPoint(event)) ? "pointer" : "default";
   });
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;

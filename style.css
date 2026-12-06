@@ -263,6 +263,9 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   background: #75482c;
   color: #fff0b8;
 }
+.interaction-panel.has-selection {
+  border-color: rgba(255, 215, 137, .65);
+}
 .keyboard-hint { display: flex; justify-content: space-between; margin: 15px 2px 0; color: #848781; font-size: 9px; letter-spacing: .035em; }
 .keyboard-hint span { color: #676b68; }
 
