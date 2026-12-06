@@ -3575,7 +3575,7 @@
     gameState.keys.delete(key);
   });
   window.addEventListener("blur", () => gameState.keys.clear());
-
+  });
   renderOverlay();
   requestAnimationFrame(gameLoop);
-}();
+})();
