@@ -14,9 +14,19 @@
   const PLAYER_FRICTION = 1800;
   const LIGHT_EMITTER = { x: 4, y: 376, width: 32, height: 36, interactionRange: 84 };
   const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 232, floor: 430 };
+  const EXIT_OPEN_DURATION = 1.2;
+  const EXIT_PASSAGE = { x: 882, y: 263, width: 48, height: 152 };
+  const LEVEL2_UNLOCK_KEY = "foundry-smelting-halls.level2-unlocked";
   const FURNACE_POSITIONS = [20, 330, 608];
   const FURNACE_Y = 187;
   const EXIT_DOOR_BOUNDS = { x: 858, y: 247, width: 96, height: 183 };
+  const exitDoorState = { openedAt: null };
+  let level2Unlocked = false;
+  try {
+    level2Unlocked = window.localStorage.getItem(LEVEL2_UNLOCK_KEY) === "true";
+  } catch (error) {
+    console.error("Unable to read Foundry Smelting Halls progress from localStorage.", error);
+  }
   const LEVEL_SOLIDS = [
     { x: 0, y: 430, width: WIDTH, height: HEIGHT - 430 },
     ...FURNACE_POSITIONS.map((x) => ({ x, y: FURNACE_Y, width: 208, height: 183 })),
@@ -100,7 +110,7 @@
   }
 
   function getEnvironmentSolids() {
-    const levelSolids = isExitUnlocked()
+    const levelSolids = isExitOpen()
       ? LEVEL_SOLIDS.filter((solid) => solid !== EXIT_DOOR_BOUNDS)
       : LEVEL_SOLIDS;
     return levelSolids.concat(slagObstacleStates.filter((obstacle) => obstacle.active));
@@ -108,6 +118,46 @@
 
   function isExitUnlocked() {
     return securityLockStates.every((lock) => lock.active);
+  }
+
+  function getExitOpenProgress() {
+    if (!isExitUnlocked() || exitDoorState.openedAt === null) return 0;
+    return Math.min((gameState.elapsed - exitDoorState.openedAt) / EXIT_OPEN_DURATION, 1);
+  }
+
+  function isExitOpen() {
+    return getExitOpenProgress() >= 1;
+  }
+
+  function updateExitDoor() {
+    if (isExitUnlocked() && exitDoorState.openedAt === null) {
+      exitDoorState.openedAt = gameState.elapsed;
+    }
+  }
+
+  function unlockLevel2() {
+    if (level2Unlocked) return;
+    level2Unlocked = true;
+    try {
+      window.localStorage.setItem(LEVEL2_UNLOCK_KEY, "true");
+    } catch (error) {
+      console.error("Unable to save Foundry Smelting Halls progress to localStorage.", error);
+    }
+  }
+
+  function hasPlayerEnteredExit() {
+    const centerX = playerState.x + playerState.width / 2;
+    const centerY = playerState.y + playerState.height / 2;
+    return centerX >= EXIT_PASSAGE.x && centerX <= EXIT_PASSAGE.x + EXIT_PASSAGE.width &&
+      centerY >= EXIT_PASSAGE.y && centerY <= EXIT_PASSAGE.y + EXIT_PASSAGE.height;
+  }
+
+  function completeLevel1() {
+    if (gameState.screen !== "playing" || !isExitOpen() || !hasPlayerEnteredExit()) return;
+    gameState.screen = "complete";
+    gameState.keys.clear();
+    unlockLevel2();
+    renderOverlay();
   }
 
   function resetSecurityLocks() {
@@ -1164,6 +1214,7 @@
   function drawExitDoor(x, y, time) {
     const warning = (Math.sin(time * 3.2) + 1) / 2;
     const unlocked = isExitUnlocked();
+    const openProgress = getExitOpenProgress();
     ctx.fillStyle = "#101415";
     ctx.fillRect(x - 8, y - 8, 112, 199);
     ctx.fillStyle = "#4a5050";
@@ -1180,14 +1231,21 @@
       portal.addColorStop(1, "#243b38");
       ctx.fillStyle = portal;
       ctx.fillRect(x + 16, y + 16, 64, 152);
-      ctx.fillStyle = "rgba(255,218,139,.24)";
-      ctx.fillRect(x + 20, y + 25, 56, 4);
-      ctx.fillStyle = "#343a39";
-      ctx.fillRect(x + 16, y + 16, 64, 16);
+      ctx.fillStyle = `rgba(255,218,139,${0.08 + warning * 0.1 + openProgress * 0.12})`;
+      ctx.fillRect(x + 16, y + 16, 64, 152);
+      const panelSlide = openProgress * 24;
+      if (openProgress < 1) {
+        ctx.fillStyle = "#343a39";
+        ctx.fillRect(x + 16 - panelSlide, y + 16, 32, 152);
+        ctx.fillRect(x + 48 + panelSlide, y + 16, 32, 152);
+        ctx.fillStyle = "#626a68";
+        ctx.fillRect(x + 18 - panelSlide, y + 22, 27, 3);
+        ctx.fillRect(x + 49 + panelSlide, y + 22, 27, 3);
+      }
       ctx.fillStyle = "#f4ce79";
       ctx.font = "700 9px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("OPEN", x + 48, y + 130);
+      ctx.fillText(openProgress < 1 ? "OPENING" : "OPEN", x + 48, y + 130);
       ctx.fillStyle = `rgba(255, 218, 139, ${0.35 + warning * 0.45})`;
     } else {
       ctx.fillStyle = "#333a3a";
@@ -1451,10 +1509,12 @@
       filter.beamDetected = false;
     });
     updateSecurityLocks();
+    updateExitDoor();
     if (gameState.screen === "playing") {
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevelCollisionRects());
       updateSlagAwareness();
       lightBeamStates.playerDetected = isPlayerInLightBeam();
+      completeLevel1();
     } else {
       gameState.playerState.animationTime += deltaSeconds;
       slagSystemState.nearbyObstacleId = null;
