@@ -520,7 +520,14 @@
   function getLevel2CollisionRects() {
     const solids = [
       { x: 0, y: PLAY_AREA.floor, width: WIDTH, height: HEIGHT - PLAY_AREA.floor },
-      ...gearStates.gears.map(getGearBounds)
+      ...gearStates.gears.map(getGearBounds),
+      ...getRingMirrorWorldStates()
+        .filter((mirror) => mirror.active)
+        .map((mirror) => Collision.rotatedRectangleBounds(
+          mirror.position,
+          mirror.size,
+          mirror.rotation
+        ))
     ];
     if (!isLevel2GateOpen()) solids.push(LEVEL2_GATE_SOLID);
     return solids;
