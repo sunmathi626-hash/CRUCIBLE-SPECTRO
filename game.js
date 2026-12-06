@@ -17,6 +17,7 @@
   const EXIT_OPEN_DURATION = 1.2;
   const EXIT_PASSAGE = { x: 882, y: 263, width: 48, height: 152 };
   const LEVEL2_UNLOCK_KEY = "foundry-smelting-halls.level2-unlocked";
+  const LEVEL2_EXIT_PASSAGE = { x: 870, y: 263, width: 108, height: 152 };
   const FURNACE_POSITIONS = [20, 330, 608];
   const FURNACE_Y = 187;
   const EXIT_DOOR_BOUNDS = { x: 858, y: 247, width: 96, height: 183 };
@@ -769,6 +770,23 @@
     gameState.screen = "complete";
     gameState.keys.clear();
     unlockLevel2();
+    playSound("complete");
+    renderOverlay();
+  }
+
+  function hasPlayerEnteredLevel2Exit() {
+    const centerX = playerState.x + playerState.width / 2;
+    const centerY = playerState.y + playerState.height / 2;
+    return centerX >= LEVEL2_EXIT_PASSAGE.x &&
+      centerX <= LEVEL2_EXIT_PASSAGE.x + LEVEL2_EXIT_PASSAGE.width &&
+      centerY >= LEVEL2_EXIT_PASSAGE.y &&
+      centerY <= LEVEL2_EXIT_PASSAGE.y + LEVEL2_EXIT_PASSAGE.height;
+  }
+
+  function completeLevel2() {
+    if (gameState.screen !== "level2" || !isLevel2GateOpen() || !hasPlayerEnteredLevel2Exit()) return;
+    gameState.screen = "level2-complete";
+    gameState.keys.clear();
     playSound("complete");
     renderOverlay();
   }
@@ -2854,7 +2872,7 @@
 
   function drawLevel2Optics(time) {
     ctx.save();
-    ctx.fillStyle = "#222a2b";
+    ctxfillStyle = "#222a2b";
     ctx.fillRect(32, ringAMirrorTopPosition.y - 17, 26, 30);
     ctx.fillRect(32, ringAMirrorBottomPosition.y - 15, 26, 26);
     ctx.strokeStyle = "#75817e";
@@ -3208,6 +3226,7 @@
 
   function renderGame() {
     if (gameState.screen === "level2" ||
+        gameState.screen === "level2-complete" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
       drawLevel2SlagObstacles(gameState.elapsed);
@@ -3253,6 +3272,7 @@
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevel2CollisionRects());
       updateLevel2SlagAwareness();
       updateLevel2InteractionPrompt();
+      completeLevel2();
       return;
     }
 
@@ -3382,6 +3402,18 @@
               <button class="ui-button primary compact" data-action="close-level2-help">Back to game <span>↩</span></button>
             </section>
           </div>`);
+    } else if (gameState.screen === "level2-complete") {
+      screenUi.innerHTML = `
+        <section class="completion-panel">
+          <div class="completion-seal" aria-hidden="true">✓</div>
+          <p class="panel-kicker">SHIFT COMPLETE / LEVEL 2</p>
+          <h2>The Mechanical Smelting Core</h2>
+          <p class="completion-copy">You aligned all four elemental locks and crossed the open exit. The foundry is stable.</p>
+          <div class="completion-actions">
+            <button class="ui-button primary" data-action="replay-level2">Replay Level 2 <span>↻</span></button>
+            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
+          </div>
+        </section>`;
     } else if (gameState.screen === "paused") {
       screenUi.innerHTML = `
         <section class="pause-panel">
@@ -3451,7 +3483,7 @@
     }
     if (action === "start" || action === "restart" || action === "replay-level1") {
       startLevel1();
-    } else if (action === "restart-level2") {
+    } else if (action === "restart-level2" || action === "replay-level2") {
       startLevel2();
     } else if (action === "pause" && (gameState.screen === "playing" || gameState.screen === "level2")) {
       gameState.pausedScreen = gameState.screen;
@@ -3482,7 +3514,9 @@
   function gameLoop(timestamp) {
     const deltaSeconds = gameState.lastFrame ? Math.min((timestamp - gameState.lastFrame) / 1000, 0.05) : 0;
     gameState.lastFrame = timestamp;
-    if (gameState.screen !== "paused" && !gameState.level2HelpOpen) updateGame(deltaSeconds);
+    if (gameState.screen !== "paused" &&
+        gameState.screen !== "level2-complete" &&
+        !gameState.level2HelpOpen) updateGame(deltaSeconds);
     renderGame();
     requestAnimationFrame(gameLoop);
   }
