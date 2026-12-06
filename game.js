@@ -294,7 +294,6 @@
     let remaining = lightBeamStates.length;
     let reflections = 0;
     let currentColor = lightBeamStates.color;
-    const processedFilters = new Set();
     filterStates.forEach((filter) => {
       filter.beamDetected = false;
     });
@@ -312,8 +311,13 @@
         }
       }
       for (const filter of filterStates) {
-        if (processedFilters.has(filter.id)) continue;
-        const distance = rayRectangleDistance(origin, direction, getFilterBounds(filter));
+        const bounds = getFilterBounds(filter);
+        const originInside = origin.x > bounds.x + 1e-5 &&
+          origin.x < bounds.x + bounds.width - 1e-5 &&
+          origin.y > bounds.y + 1e-5 &&
+          origin.y < bounds.y + bounds.height - 1e-5;
+        if (originInside) continue;
+        const distance = rayRectangleDistance(origin, direction, bounds);
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
@@ -338,7 +342,6 @@
       remaining -= nearestDistance;
       if (hitFilter) {
         hitFilter.beamDetected = true;
-        processedFilters.add(hitFilter.id);
         if (hitFilter.active) currentColor = hitFilter.color;
         origin = {
           x: end.x + direction.x * 0.01,
@@ -1247,7 +1250,11 @@
     ctx.fillText("SCRAP  00", 180, 56);
     securityLockStates.forEach((lock, index) => {
       const x = 30 + index * 75;
-      ctx.fillStyle = lock.active ? lock.requiredColor : "#454b4b";
+      ctx.fillStyle = lock.wrongBeamDetected && !lock.active
+        ? "#ff5b50"
+        : lock.active
+          ? lock.requiredColor
+          : "#454b4b";
       ctx.fillRect(x, 79, 8, 8);
       ctx.fillStyle = lock.active ? "#f0eee3" : "#a8aca7";
       ctx.font = "700 8px monospace";
@@ -1258,9 +1265,30 @@
     ctx.fillStyle = "#c7c7bd";
     ctx.textAlign = "right";
     ctx.fillText("MOVE  WASD  /  ARROWS", 969, 39);
-    ctx.fillStyle = lightBeamStates.playerDetected ? "#ffe5a0" : "#c7c7bd";
+    const wrongLock = securityLockStates.find((lock) => lock.wrongBeamDetected && !lock.active);
+    const alignedLock = securityLockStates.find((lock) => lock.correctBeamDetected);
+    const beamStatus = wrongLock
+      ? `WRONG COLOR / ${wrongLock.name}`
+      : isExitUnlocked()
+        ? "ALL LOCKS / EXIT OPEN"
+        : alignedLock
+          ? `LOCK ALIGNED / ${alignedLock.name}`
+          : lightBeamStates.playerDetected
+            ? "BEAM  /  CONTACT"
+            : lightBeamStates.active
+              ? "ALIGN BEAM / LOCKS"
+              : "BEAM  /  OFF";
+    ctx.fillStyle = wrongLock
+      ? "#ff7468"
+      : isExitUnlocked()
+        ? "#a5df9a"
+        : alignedLock
+          ? alignedLock.requiredColor
+          : lightBeamStates.playerDetected
+            ? "#ffe5a0"
+            : "#c7c7bd";
     ctx.fillText(
-      lightBeamStates.playerDetected ? "BEAM  /  CONTACT" : lightBeamStates.active ? "BEAM  /  ACTIVE" : "BEAM  /  OFF",
+      beamStatus,
       969,
       55
     );
