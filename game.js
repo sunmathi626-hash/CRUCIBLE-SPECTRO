@@ -128,6 +128,92 @@
   const GEAR_TURN_ANGLE = 45;
   const GEAR_ROTATION_SPEED = 180;
   const LEVEL2_GATE_OPEN_DURATION = 0.9;
+  const RING_A_MIRROR_ORBIT_RADIUS = 42;
+  const RING_B_MIRROR_ORBIT_RADIUS = 34;
+  const RING_A_MIRROR_ORBIT_ANGLE = -90;
+  const RING_B_ALIGNMENT_ROTATION = (
+    (gearStates.gears[1].phaseOffset -
+      gearStates.gears[0].radius / gearStates.gears[1].radius *
+      gearStates.stepsToRelease * GEAR_TURN_ANGLE) % 360 + 360
+  ) % 360;
+  const RING_B_MIRROR_ORBIT_ANGLE = (270 - RING_B_ALIGNMENT_ROTATION + 360) % 360;
+  const ringAMirrorPosition = {
+    x: gearStates.gears[0].position.x + Math.cos(RING_A_MIRROR_ORBIT_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS,
+    y: gearStates.gears[0].position.y + Math.sin(RING_A_MIRROR_ORBIT_ANGLE * Math.PI / 180) * RING_A_MIRROR_ORBIT_RADIUS
+  };
+  const ringBMirrorPosition = {
+    x: gearStates.gears[1].position.x + Math.cos(270 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS,
+    y: gearStates.gears[1].position.y + Math.sin(270 * Math.PI / 180) * RING_B_MIRROR_ORBIT_RADIUS
+  };
+  const ringBeamAngle = Math.atan2(
+    ringBMirrorPosition.y - ringAMirrorPosition.y,
+    ringBMirrorPosition.x - ringAMirrorPosition.x
+  ) * 180 / Math.PI;
+  const ringMirrorSurfaceAngle = ringBeamAngle / 2;
+  const ringBMirrorLocalRotation = ringMirrorSurfaceAngle - RING_B_ALIGNMENT_ROTATION;
+  const ringStates = {
+    lightAligned: false,
+    alignmentStatus: "WAITING FOR RING ALIGNMENT",
+    beam: {
+      position: { x: 56, y: ringAMirrorPosition.y },
+      direction: { x: 1, y: 0 },
+      color: "#78e8ef",
+      length: 900,
+      active: true,
+      animationTime: 0,
+      segments: []
+    },
+    receiver: {
+      position: { x: 760, y: ringBMirrorPosition.y },
+      size: { width: 24, height: 24 },
+      beamDetected: false,
+      active: false
+    },
+    rings: [
+      {
+        id: "ring-a",
+        name: "RING A",
+        connectedGearId: "gear-a",
+        position: { ...gearStates.gears[0].position },
+        radius: 52,
+        rotation: 0,
+        speed: 0,
+        active: false,
+        alignmentMarkerAngle: RING_A_MIRROR_ORBIT_ANGLE,
+        alignmentStatus: "WAITING FOR BEAM",
+        mirrors: [{
+          id: "ring-a-mirror",
+          orbitRadius: RING_A_MIRROR_ORBIT_RADIUS,
+          orbitAngle: RING_A_MIRROR_ORBIT_ANGLE,
+          localRotation: ringMirrorSurfaceAngle,
+          size: { width: 24, height: 6 },
+          active: true,
+          beamDetected: false
+        }]
+      },
+      {
+        id: "ring-b",
+        name: "RING B",
+        connectedGearId: "gear-b",
+        position: { ...gearStates.gears[1].position },
+        radius: 39,
+        rotation: gearStates.gears[1].rotation,
+        speed: 0,
+        active: false,
+        alignmentMarkerAngle: RING_B_MIRROR_ORBIT_ANGLE,
+        alignmentStatus: "WAITING FOR RING A",
+        mirrors: [{
+          id: "ring-b-mirror",
+          orbitRadius: RING_B_MIRROR_ORBIT_RADIUS,
+          orbitAngle: RING_B_MIRROR_ORBIT_ANGLE,
+          localRotation: ringBMirrorLocalRotation,
+          size: { width: 24, height: 6 },
+          active: true,
+          beamDetected: false
+        }]
+      }
+    ]
+  };
   let emitterInstructionElement = null;
 
   function playSound(name) {
@@ -240,7 +326,7 @@
   }
 
   function isLevel2GateOpen() {
-    if (!gearStates.mechanismUnlocked || gearStates.gateReleasedAt === null) return false;
+    if (!gearStates.mechanismUnlocked || !ringStates.lightAligned || gearStates.gateReleasedAt === null) return false;
     return gameState.elapsed - gearStates.gateReleasedAt >= LEVEL2_GATE_OPEN_DURATION;
   }
 
@@ -270,6 +356,22 @@
     driven.targetRotation = driven.phaseOffset;
     driven.speed = 0;
     driven.active = false;
+    ringStates.lightAligned = false;
+    ringStates.alignmentStatus = "WAITING FOR RING ALIGNMENT";
+    ringStates.beam.animationTime = 0;
+    ringStates.beam.segments = [];
+    ringStates.receiver.beamDetected = false;
+    ringStates.receiver.active = false;
+    ringStates.rings.forEach((ring) => {
+      const gear = getGearById(ring.connectedGearId);
+      ring.rotation = gear.rotation;
+      ring.speed = 0;
+      ring.active = false;
+      ring.alignmentStatus = ring.id === "ring-a" ? "WAITING FOR BEAM" : "WAITING FOR RING A";
+      ring.mirrors.forEach((mirror) => {
+        mirror.beamDetected = false;
+      });
+    });
   }
 
   function setGearFeedback(message, duration = 2.4) {
