@@ -10,6 +10,7 @@
   const PLAYER_SPEED = 210;
   const PLAYER_ACCELERATION = 1500;
   const PLAYER_FRICTION = 1800;
+  const LIGHT_EMITTER = { x: 4, y: 376, width: 32, height: 36, interactionRange: 84 };
   const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 232, floor: 430 };
   const FURNACE_POSITIONS = [52, 330, 608];
   const FURNACE_Y = 187;
@@ -20,8 +21,19 @@
     { x: 554, y: 346, width: 50, height: 12 },
     { x: 858, y: 247, width: 96, height: 183 }
   ];
+  const lightBeamStates = {
+    position: { x: LIGHT_EMITTER.x + LIGHT_EMITTER.width, y: LIGHT_EMITTER.y + 18 },
+    direction: { x: 1, y: 0 },
+    color: "#ffd789",
+    length: 820,
+    thickness: 8,
+    active: false,
+    animationTime: 0,
+    playerDetected: false
+  };
+  let emitterInstructionElement = null;
 
-  function createPlayerState(x = 28, y = PLAY_AREA.floor - 48) {
+  function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
     return {
       x,
       y,
@@ -41,6 +53,53 @@
       first.x + first.width > second.x &&
       first.y < second.y + second.height &&
       first.y + first.height > second.y;
+  }
+
+  function getLightBeamBounds(beam) {
+    const startX = beam.position.x;
+    const startY = beam.position.y;
+    const endX = Math.max(0, Math.min(WIDTH, startX + beam.direction.x * beam.length));
+    const endY = Math.max(0, Math.min(HEIGHT, startY + beam.direction.y * beam.length));
+    const horizontal = beam.direction.x !== 0;
+    const x = Math.max(0, Math.min(startX, endX) - (horizontal ? 0 : beam.thickness / 2));
+    const y = Math.max(0, Math.min(startY, endY) - (horizontal ? beam.thickness / 2 : 0));
+    return {
+      x,
+      y,
+      width: Math.min(WIDTH - x, Math.max(Math.abs(endX - startX), horizontal ? 1 : beam.thickness)),
+      height: Math.min(HEIGHT - y, Math.max(Math.abs(endY - startY), horizontal ? beam.thickness : 1))
+    };
+  }
+
+  function isPlayerNearEmitter() {
+    const playerCenterX = playerState.x + playerState.width / 2;
+    const playerCenterY = playerState.y + playerState.height / 2;
+    const emitterCenterX = LIGHT_EMITTER.x + LIGHT_EMITTER.width / 2;
+    const emitterCenterY = LIGHT_EMITTER.y + LIGHT_EMITTER.height / 2;
+    return Math.hypot(playerCenterX - emitterCenterX, playerCenterY - emitterCenterY) <= LIGHT_EMITTER.interactionRange;
+  }
+
+  function toggleLightEmitter() {
+    if (gameState.screen !== "playing" || !isPlayerNearEmitter()) return false;
+    lightBeamStates.active = !lightBeamStates.active;
+    return true;
+  }
+
+  function updateInteractionPrompt() {
+    if (!emitterInstructionElement) return;
+    const nearby = isPlayerNearEmitter();
+    const message = !nearby
+      ? "Move closer to the emitter"
+      : lightBeamStates.active ? "E  Deactivate light" : "E  Activate light";
+    if (emitterInstructionElement.textContent !== message) {
+      emitterInstructionElement.textContent = message;
+    }
+    emitterInstructionElement.parentElement.classList.toggle("is-nearby", nearby);
+    emitterInstructionElement.parentElement.classList.toggle("is-active", lightBeamStates.active);
+  }
+
+  function isPlayerInLightBeam() {
+    return lightBeamStates.active && rectanglesOverlap(playerState, getLightBeamBounds(lightBeamStates));
   }
 
   function movePlayerAxis(player, amount, axis, solids) {
@@ -208,7 +267,7 @@
     ctx.restore();
 
     FURNACE_POSITIONS.forEach((x, index) => drawFurnace(x, index, time));
-    drawLightEmitter(24, 282, time);
+    drawLightEmitter(LIGHT_EMITTER.x, LIGHT_EMITTER.y, time);
     drawVent(272, 118, 100, 26);
     drawVent(822, 118, 104, 26);
     drawPlatform(276, 346, 50, 12);
@@ -397,15 +456,58 @@
     ctx.fillRect(x + 4, y + 4, 24, 28);
     ctx.fillStyle = "#24292a";
     ctx.fillRect(x + 8, y + 8, 16, 20);
-    ctx.fillStyle = "#ffd789";
-    ctx.shadowColor = "#ffad4b";
-    ctx.shadowBlur = 12 * pulse;
+    ctx.fillStyle = lightBeamStates.active ? "#fff0b8" : "#b8793e";
+    ctx.shadowColor = lightBeamStates.active ? lightBeamStates.color : "#ffad4b";
+    ctx.shadowBlur = lightBeamStates.active ? 18 * pulse : 5;
     ctx.fillRect(x + 12, y + 11, 8, 13);
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#c17c37";
     ctx.fillRect(x + 29, y + 13, 5, 10);
     drawRivet(x + 5, y + 5);
     drawRivet(x + 27, y + 5);
+  }
+
+  function drawLightBeam(time) {
+    if (!lightBeamStates.active) return;
+    const beam = lightBeamStates;
+    const endX = Math.max(0, Math.min(WIDTH, beam.position.x + beam.direction.x * beam.length));
+    const endY = Math.max(0, Math.min(HEIGHT, beam.position.y + beam.direction.y * beam.length));
+    const pulse = 0.72 + (Math.sin(time * 8) + 1) * 0.12;
+    const gradient = ctx.createLinearGradient(beam.position.x, beam.position.y, endX, endY);
+    gradient.addColorStop(0, "rgba(255,255,224,.96)");
+    gradient.addColorStop(0.08, beam.color);
+    gradient.addColorStop(1, "rgba(255,163,72,.72)");
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(beam.position.x, beam.position.y);
+    ctx.lineTo(endX, endY);
+    ctx.globalAlpha = pulse * 0.42;
+    ctx.strokeStyle = beam.color;
+    ctx.lineWidth = 19;
+    ctx.shadowColor = beam.color;
+    ctx.shadowBlur = 24;
+    ctx.stroke();
+    ctx.globalAlpha = 0.78 + pulse * 0.2;
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = 5;
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+
+    const glintProgress = (time * 0.72) % 1;
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = "#fff4c9";
+    ctx.beginPath();
+    ctx.arc(
+      beam.position.x + (endX - beam.position.x) * glintProgress,
+      beam.position.y + (endY - beam.position.y) * glintProgress,
+      3,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawExitDoor(x, y, time) {
@@ -545,14 +647,21 @@
     ctx.fillStyle = "#d6d3c9";
     ctx.fillText("SCRAP  00", 180, 56);
     ctx.fillStyle = "rgba(11,14,15,.76)";
-    ctx.fillRect(775, 18, 207, 34);
+    ctx.fillRect(775, 18, 207, 46);
     ctx.fillStyle = "#c7c7bd";
     ctx.textAlign = "right";
     ctx.fillText("MOVE  WASD  /  ARROWS", 969, 39);
+    ctx.fillStyle = lightBeamStates.playerDetected ? "#ffe5a0" : "#c7c7bd";
+    ctx.fillText(
+      lightBeamStates.playerDetected ? "BEAM  /  CONTACT" : lightBeamStates.active ? "BEAM  /  ACTIVE" : "BEAM  /  OFF",
+      969,
+      55
+    );
   }
 
   function renderGame() {
     drawBackgroundLayer(gameState.elapsed);
+    drawLightBeam(lightBeamStates.animationTime);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -571,16 +680,21 @@
 
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
+    lightBeamStates.animationTime += deltaSeconds;
     if (gameState.screen === "playing") {
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds);
+      lightBeamStates.playerDetected = isPlayerInLightBeam();
     } else {
       gameState.playerState.animationTime += deltaSeconds;
+      lightBeamStates.playerDetected = false;
     }
+    updateInteractionPrompt();
   }
 
   function renderOverlay() {
     screenUi.replaceChildren();
     screenUi.className = `screen-ui screen-${gameState.screen}`;
+    emitterInstructionElement = null;
     if (gameState.screen === "menu") {
       screenUi.innerHTML = `
         <div class="menu-panel">
@@ -631,6 +745,13 @@
           <span class="movement-divider">or</span>
           <span class="movement-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
         </div>`;
+      screenUi.insertAdjacentHTML("beforeend", `
+        <div class="interaction-panel">
+          <kbd>E</kbd>
+          <span class="emitter-instruction">Move closer to the emitter</span>
+        </div>`);
+      emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
+      updateInteractionPrompt();
     }
   }
 
@@ -662,6 +783,7 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if (key === "e" && !event.repeat && toggleLightEmitter()) event.preventDefault();
     if (event.key === "Escape" && gameState.screen !== "menu") handleAction("menu");
   });
   window.addEventListener("keyup", (event) => {
