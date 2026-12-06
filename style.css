@@ -140,7 +140,7 @@ body {
   box-shadow: 0 14px 60px rgba(0, 0, 0, .5);
 }
 .screen-paused { background: rgba(6, 8, 9, .56); }
-.screen-complete, .screen-level2 { background: rgba(6, 8, 9, .64); }
+.screen-complete { background: rgba(6, 8, 9, .64); }
 .pause-panel {
   position: absolute;
   top: 50%;

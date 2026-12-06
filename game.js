@@ -113,7 +113,7 @@
         id: "gear-b",
         name: "GEAR B",
         role: "driven",
-        position: { x: 440, y: 350 },
+        position: { x: 442, y: 350 },
         radius: 28,
         teeth: 8,
         rotation: 22.5,
@@ -932,6 +932,7 @@
 
   const gameState = {
     screen: "menu",
+    pausedScreen: null,
     playerState,
     keys: new Set(),
     elapsed: 0,
@@ -2071,6 +2072,13 @@
 
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
+    if (gameState.screen === "level2") {
+      updateLevel2Gears(deltaSeconds);
+      PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevel2CollisionRects());
+      updateLevel2InteractionPrompt();
+      return;
+    }
+
     updateMirrorAnimations(deltaSeconds);
     lightBeamStates.animationTime += deltaSeconds;
     lightBeamStates.segments = lightBeamStates.active ? traceLightBeam() : [];
@@ -2127,7 +2135,7 @@
       const level2Card = level2Unlocked
         ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Casting Pit">
             <span class="level-number">02</span><span class="level-status">● UNLOCKED</span>
-            <strong>The Casting Pit</strong><small>Unlocked. Playable chamber coming soon.</small><span class="card-arrow">OPEN SECTOR →</span>
+            <strong>The Casting Pit</strong><small>Drive the connected gears to release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
           </button>`
         : `<div class="level-card locked" aria-label="Level 2 locked">
             <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
@@ -2160,25 +2168,34 @@
         </section>`;
     } else if (gameState.screen === "level2") {
       screenUi.innerHTML = `
-        <section class="level2-panel">
-          <p class="panel-kicker">LEVEL 2 / THE CASTING PIT / UNLOCKED</p>
-          <h2>Your next shift awaits.</h2>
-          <p>Level 2 is unlocked and saved. Its playable chamber will arrive in a future phase.</p>
-          <div class="completion-actions">
-            <button class="ui-button primary" data-action="levels">Level Selection <span>↗</span></button>
-            <button class="ui-button" data-action="replay-level1">Replay Level 1 <span>↻</span></button>
-            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
-          </div>
-        </section>`;
+        <div class="game-message">
+          <span class="live-dot"></span><span>LEVEL 2 / GEAR TRAIN ACTIVE</span>
+          ${getSoundToggleMarkup()}
+          <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
+          <button class="restart-button" data-action="restart-level2" aria-label="Restart Level 2" title="Restart">↻</button>
+        </div>
+        <div class="movement-panel">
+          <span class="movement-label">MOVE</span>
+          <span class="movement-keys wasd-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          <span class="movement-divider">or</span>
+          <span class="movement-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+        </div>`;
+      screenUi.insertAdjacentHTML("beforeend", `
+        <div class="interaction-panel">
+          <kbd>E</kbd>
+          <span class="emitter-instruction">${getLevel2InteractionInstruction()}</span>
+        </div>`);
+      emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
+      updateLevel2InteractionPrompt();
     } else if (gameState.screen === "paused") {
       screenUi.innerHTML = `
         <section class="pause-panel">
-          <p class="panel-kicker">SHIFT PAUSED / LEVEL 1</p>
-          <h2>Light Alignment Chamber</h2>
+          <p class="panel-kicker">SHIFT PAUSED / ${gameState.pausedScreen === "level2" ? "LEVEL 2" : "LEVEL 1"}</p>
+          <h2>${gameState.pausedScreen === "level2" ? "The Casting Pit" : "Light Alignment Chamber"}</h2>
           <p>Resume preserves progress; restarting resets the chamber.</p>
           <div class="pause-actions">
             <button class="ui-button primary" data-action="resume">Resume <span>▶</span></button>
-            <button class="ui-button" data-action="restart">Restart Level <span>↻</span></button>
+            <button class="ui-button" data-action="${gameState.pausedScreen === "level2" ? "restart-level2" : "restart"}">Restart Level <span>↻</span></button>
             <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
           </div>
         </section>`;
@@ -2204,13 +2221,14 @@
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateInteractionPrompt();
     }
-    if (gameState.screen !== "playing") {
+    if (gameState.screen !== "playing" && gameState.screen !== "level2") {
       screenUi.insertAdjacentHTML("beforeend", getSoundToggleMarkup("sound-toggle-floating"));
     }
   }
 
   function startLevel1() {
     gameState.screen = "playing";
+    gameState.pausedScreen = null;
     Object.assign(playerState, createPlayerState());
     gameState.keys.clear();
     resetLightPuzzle();
@@ -2218,6 +2236,14 @@
     slagSystemState.nearbyObstacleId = null;
     slagSystemState.resetNoticeUntil = 0;
     slagSystemState.collidingObstacleIds.clear();
+  }
+
+  function startLevel2() {
+    gameState.screen = "level2";
+    gameState.pausedScreen = null;
+    Object.assign(playerState, createPlayerState(70, PLAY_AREA.floor - 48));
+    gameState.keys.clear();
+    resetLevel2Gears();
   }
 
   function handleAction(action) {
@@ -2228,19 +2254,24 @@
     }
     if (action === "start" || action === "restart" || action === "replay-level1") {
       startLevel1();
-    } else if (action === "pause" && gameState.screen === "playing") {
+    } else if (action === "restart-level2") {
+      startLevel2();
+    } else if (action === "pause" && (gameState.screen === "playing" || gameState.screen === "level2")) {
+      gameState.pausedScreen = gameState.screen;
       gameState.screen = "paused";
       gameState.keys.clear();
     } else if (action === "resume" && gameState.screen === "paused") {
-      gameState.screen = "playing";
+      gameState.screen = gameState.pausedScreen || "playing";
+      gameState.pausedScreen = null;
       gameState.keys.clear();
     } else if (action === "continue-level2" || action === "level2") {
       if (!level2Unlocked) return;
-      gameState.screen = "level2";
+      startLevel2();
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
       gameState.screen = "menu";
+      gameState.pausedScreen = null;
     }
     renderOverlay();
   }
@@ -2276,9 +2307,15 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-    if (key === "e" && !event.repeat && interactWithNearbyObject()) event.preventDefault();
+    if (key === "e" && !event.repeat) {
+      const interacted = gameState.screen === "level2"
+        ? interactWithLevel2Gear()
+        : interactWithNearbyObject();
+      if (interacted) event.preventDefault();
+    }
     if (event.key === "Escape") {
       if (gameState.screen === "playing") handleAction("pause");
+      else if (gameState.screen === "level2") handleAction("pause");
       else if (gameState.screen === "paused") handleAction("resume");
       else if (gameState.screen !== "menu") handleAction("menu");
     }
