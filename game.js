@@ -127,6 +127,7 @@
   };
   const GEAR_TURN_ANGLE = 45;
   const GEAR_ROTATION_SPEED = 180;
+  const LEVEL2_MIRROR_ROTATION_SPEED = 360;
   const LEVEL2_GATE_OPEN_DURATION = 0.9;
   const RING_A_MIRROR_ORBIT_RADIUS = 46.5;
   const RING_B_MIRROR_ORBIT_RADIUS = 34;
@@ -184,6 +185,8 @@
         receiverId: "receiver-red",
         requiredMirrorIds: ["ring-a-mirror-top", "ring-b-mirror-top"],
         segments: [],
+        hitMirrorIds: [],
+        receiverHit: false,
         routeAligned: false,
         status: "WAITING"
       },
@@ -197,6 +200,8 @@
         receiverId: "receiver-blue",
         requiredMirrorIds: ["ring-a-mirror-top", "ring-b-mirror-top"],
         segments: [],
+        hitMirrorIds: [],
+        receiverHit: false,
         routeAligned: false,
         status: "WAITING"
       },
@@ -210,6 +215,8 @@
         receiverId: "receiver-yellow",
         requiredMirrorIds: ["ring-a-mirror-bottom", "ring-b-mirror-bottom"],
         segments: [],
+        hitMirrorIds: [],
+        receiverHit: false,
         routeAligned: false,
         status: "WAITING"
       }
@@ -461,6 +468,8 @@
     ringStates.animationTime = 0;
     ringStates.beams.forEach((beam) => {
       beam.segments = [];
+      beam.hitMirrorIds = [];
+      beam.receiverHit = false;
       beam.routeAligned = false;
       beam.status = "WAITING";
     });
@@ -1115,9 +1124,12 @@
 
   function traceLevel2Beam(beam, mirrors) {
     const receiver = ringStates.receivers.find((item) => item.id === beam.receiverId);
+    beam.segments = [];
+    beam.hitMirrorIds = [];
+    beam.receiverHit = false;
+    beam.routeAligned = false;
     if (!receiver || !beam.active) {
       beam.status = "OFF";
-      beam.routeAligned = false;
       return;
     }
 
@@ -1128,7 +1140,6 @@
       height: receiver.size.height
     };
     const hitMirrorIds = [];
-    beam.segments = [];
     let origin = { ...beam.source };
     let direction = { ...beam.direction };
     let remaining = beam.length;
@@ -1240,7 +1251,8 @@
           mirror.localRotation = mirror.targetLocalRotation;
           return;
         }
-        const rotationStep = Math.sign(remaining) * Math.min(Math.abs(remaining), 360 * deltaSeconds);
+        const rotationStep = Math.sign(remaining) *
+          Math.min(Math.abs(remaining), LEVEL2_MIRROR_ROTATION_SPEED * deltaSeconds);
         mirror.localRotation += rotationStep;
       });
     });
