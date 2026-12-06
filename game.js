@@ -14,7 +14,7 @@
   const PLAYER_FRICTION = 1800;
   const LIGHT_EMITTER = { x: 4, y: 376, width: 32, height: 36, interactionRange: 84 };
   const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 232, floor: 430 };
-  const FURNACE_POSITIONS = [52, 330, 608];
+  const FURNACE_POSITIONS = [20, 330, 608];
   const FURNACE_Y = 187;
   const EXIT_DOOR_BOUNDS = { x: 858, y: 247, width: 96, height: 183 };
   const LEVEL_SOLIDS = [
@@ -53,9 +53,9 @@
     { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null }
   ];
   const slagObstacleStates = [
-    { id: "slag-1", x: 180, y: 410, width: 26, height: 20, active: true },
-    { id: "slag-2", x: 400, y: 410, width: 26, height: 20, active: true },
-    { id: "slag-3", x: 700, y: 410, width: 30, height: 20, active: true }
+    { id: "slag-1", x: 180, y: 418, width: 26, height: 12, active: true },
+    { id: "slag-2", x: 400, y: 418, width: 26, height: 12, active: true },
+    { id: "slag-3", x: 700, y: 418, width: 30, height: 12, active: true }
   ];
   const slagSystemState = {
     nearbyObstacleId: null,
@@ -471,6 +471,13 @@
     slagSystemState.nearbyObstacleId = nearby.length ? nearby[0].obstacle.id : null;
   }
 
+  function getCollisionSide(player, solid, axis, amount, alreadyOverlapping) {
+    if (!alreadyOverlapping && amount > 0) return -1;
+    if (!alreadyOverlapping && amount < 0) return 1;
+    const dimension = axis === "x" ? "width" : "height";
+    return player[axis] + player[dimension] / 2 < solid[axis] + solid[dimension] / 2 ? -1 : 1;
+  }
+
   function movePlayerAxis(player, amount, axis, solids, slagContacts) {
     const stepCount = Math.max(1, Math.ceil(Math.abs(amount) / 8));
     const step = amount / stepCount;
@@ -488,20 +495,12 @@
         if (slag) slagContacts.add(slag.id);
         const alreadyOverlapping = Collision.rectanglesOverlap(previousBounds, solid);
         if (axis === "x") {
-          const direction = !alreadyOverlapping && amount > 0
-            ? -1
-            : !alreadyOverlapping && amount < 0
-              ? 1
-              : player.x + player.width / 2 < solid.x + solid.width / 2 ? -1 : 1;
-          player.x = direction < 0 ? solid.x - player.width : solid.x + solid.width;
+          const side = getCollisionSide(player, solid, axis, amount, alreadyOverlapping);
+          player.x = side < 0 ? solid.x - player.width : solid.x + solid.width;
           player.velocityX = 0;
         } else {
-          const direction = !alreadyOverlapping && amount > 0
-            ? -1
-            : !alreadyOverlapping && amount < 0
-              ? 1
-              : player.y + player.height / 2 < solid.y + solid.height / 2 ? -1 : 1;
-          player.y = direction < 0 ? solid.y - player.height : solid.y + solid.height;
+          const side = getCollisionSide(player, solid, axis, amount, alreadyOverlapping);
+          player.y = side < 0 ? solid.y - player.height : solid.y + solid.height;
           player.velocityY = 0;
         }
         return;
