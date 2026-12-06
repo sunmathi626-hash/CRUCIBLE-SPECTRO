@@ -17,7 +17,7 @@
   const LEVEL_SOLIDS = [
     { x: 0, y: 430, width: WIDTH, height: HEIGHT - 430 },
     ...FURNACE_POSITIONS.map((x) => ({ x, y: FURNACE_Y, width: 208, height: 183 })),
-    { x: 276, y: 346, width: 50, height: 12 },
+    { x: 72, y: 346, width: 50, height: 12 },
     { x: 554, y: 346, width: 50, height: 12 },
     { x: 858, y: 247, width: 96, height: 183 }
   ];
@@ -29,8 +29,15 @@
     thickness: 8,
     active: false,
     animationTime: 0,
-    playerDetected: false
+    playerDetected: false,
+    segments: []
   };
+  const mirrorStates = [
+    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 135, size: { width: 34, height: 12 }, active: true },
+    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 135, size: { width: 34, height: 12 }, active: true },
+    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 45, size: { width: 34, height: 12 }, active: true }
+  ];
+  const mirrorSystemState = { selectedMirrorId: null, interactionRange: 78 };
   let emitterInstructionElement = null;
 
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
@@ -55,20 +62,206 @@
       first.y + first.height > second.y;
   }
 
-  function getLightBeamBounds(beam) {
-    const startX = beam.position.x;
-    const startY = beam.position.y;
-    const endX = Math.max(0, Math.min(WIDTH, startX + beam.direction.x * beam.length));
-    const endY = Math.max(0, Math.min(HEIGHT, startY + beam.direction.y * beam.length));
-    const horizontal = beam.direction.x !== 0;
-    const x = Math.max(0, Math.min(startX, endX) - (horizontal ? 0 : beam.thickness / 2));
-    const y = Math.max(0, Math.min(startY, endY) - (horizontal ? beam.thickness / 2 : 0));
+  function getMirrorBounds(mirror) {
+    const radians = mirror.rotation * Math.PI / 180;
+    const halfWidth = mirror.size.width / 2;
+    const halfHeight = mirror.size.height / 2;
+    const extentX = Math.abs(Math.cos(radians)) * halfWidth + Math.abs(Math.sin(radians)) * halfHeight;
+    const extentY = Math.abs(Math.sin(radians)) * halfWidth + Math.abs(Math.cos(radians)) * halfHeight;
     return {
-      x,
-      y,
-      width: Math.min(WIDTH - x, Math.max(Math.abs(endX - startX), horizontal ? 1 : beam.thickness)),
-      height: Math.min(HEIGHT - y, Math.max(Math.abs(endY - startY), horizontal ? beam.thickness : 1))
+      x: mirror.position.x - extentX,
+      y: mirror.position.y - extentY,
+      width: extentX * 2,
+      height: extentY * 2
     };
+  }
+
+  function getLevelCollisionRects() {
+    return LEVEL_SOLIDS.concat(mirrorStates.map(getMirrorBounds));
+  }
+
+  function getNearbyMirror() {
+    const playerRight = playerState.x + playerState.width;
+    const playerBottom = playerState.y + playerState.height;
+    const nearbyMirrors = mirrorStates.map((mirror) => {
+      const bounds = getMirrorBounds(mirror);
+      const dx = Math.max(bounds.x - playerRight, 0, playerState.x - (bounds.x + bounds.width));
+      const dy = Math.max(bounds.y - playerBottom, 0, playerState.y - (bounds.y + bounds.height));
+      return { mirror, distance: Math.hypot(dx, dy) };
+    }).filter((entry) => entry.distance <= mirrorSystemState.interactionRange);
+
+    const selected = nearbyMirrors.find((entry) => entry.mirror.id === mirrorSystemState.selectedMirrorId);
+    if (selected) return selected.mirror;
+    nearbyMirrors.sort((first, second) => first.distance - second.distance);
+    return nearbyMirrors.length ? nearbyMirrors[0].mirror : null;
+  }
+
+  function rotateNearbyMirror() {
+    const mirror = getNearbyMirror();
+    if (!mirror) return false;
+    mirror.rotation = (mirror.rotation + 45) % 360;
+    mirror.active = true;
+    mirrorSystemState.selectedMirrorId = mirror.id;
+    return true;
+  }
+
+  function selectMirrorAt(point) {
+    const selected = mirrorStates.find((mirror) => {
+      const radians = -mirror.rotation * Math.PI / 180;
+      const dx = point.x - mirror.position.x;
+      const dy = point.y - mirror.position.y;
+      const localX = dx * Math.cos(radians) - dy * Math.sin(radians);
+      const localY = dx * Math.sin(radians) + dy * Math.cos(radians);
+      return Math.abs(localX) <= mirror.size.width / 2 + 6 &&
+        Math.abs(localY) <= mirror.size.height / 2 + 6;
+    });
+    mirrorSystemState.selectedMirrorId = selected ? selected.id : null;
+  }
+
+  function crossProduct(first, second) {
+    return first.x * second.y - first.y * second.x;
+  }
+
+  function rayRectangleDistance(origin, direction, rectangle) {
+    let entry = -Infinity;
+    let exit = Infinity;
+    const axes = [
+      { position: origin.x, direction: direction.x, min: rectangle.x, max: rectangle.x + rectangle.width },
+      { position: origin.y, direction: direction.y, min: rectangle.y, max: rectangle.y + rectangle.height }
+    ];
+
+    for (const axis of axes) {
+      if (Math.abs(axis.direction) < 1e-8) {
+        if (axis.position < axis.min || axis.position > axis.max) return Infinity;
+        continue;
+      }
+      let near = (axis.min - axis.position) / axis.direction;
+      let far = (axis.max - axis.position) / axis.direction;
+      if (near > far) [near, far] = [far, near];
+      entry = Math.max(entry, near);
+      exit = Math.min(exit, far);
+      if (entry > exit) return Infinity;
+    }
+
+    if (exit <= 1e-5) return Infinity;
+    return entry > 1e-5 ? entry : exit;
+  }
+
+  function rayMirrorIntersection(origin, direction, mirror, maxDistance) {
+    const radians = mirror.rotation * Math.PI / 180;
+    const surface = { x: Math.cos(radians), y: Math.sin(radians) };
+    const offset = {
+      x: mirror.position.x - origin.x,
+      y: mirror.position.y - origin.y
+    };
+    const denominator = crossProduct(direction, surface);
+    if (Math.abs(denominator) < 1e-8) return null;
+
+    const distance = crossProduct(offset, surface) / denominator;
+    const alongMirror = crossProduct(offset, direction) / denominator;
+    if (distance <= 1e-5 || distance > maxDistance || Math.abs(alongMirror) > mirror.size.width / 2) {
+      return null;
+    }
+    return {
+      distance,
+      point: {
+        x: origin.x + direction.x * distance,
+        y: origin.y + direction.y * distance
+      }
+    };
+  }
+
+  function reflectDirection(direction, rotation) {
+    const radians = rotation * Math.PI / 180;
+    const normal = { x: -Math.sin(radians), y: Math.cos(radians) };
+    const projection = direction.x * normal.x + direction.y * normal.y;
+    const reflected = {
+      x: direction.x - 2 * projection * normal.x,
+      y: direction.y - 2 * projection * normal.y
+    };
+    const magnitude = Math.hypot(reflected.x, reflected.y);
+    return { x: reflected.x / magnitude, y: reflected.y / magnitude };
+  }
+
+  function getRayBoundaryDistance(origin, direction) {
+    const distances = [];
+    if (direction.x > 1e-8) distances.push((WIDTH - origin.x) / direction.x);
+    if (direction.x < -1e-8) distances.push((0 - origin.x) / direction.x);
+    if (direction.y > 1e-8) distances.push((PLAY_AREA.floor - origin.y) / direction.y);
+    if (direction.y < -1e-8) distances.push((PLAY_AREA.top - origin.y) / direction.y);
+    return Math.min(...distances.filter((distance) => distance > 1e-5));
+  }
+
+  function traceLightBeam() {
+    const segments = [];
+    let origin = { x: lightBeamStates.position.x, y: lightBeamStates.position.y };
+    let direction = { x: lightBeamStates.direction.x, y: lightBeamStates.direction.y };
+    let remaining = lightBeamStates.length;
+    let reflections = 0;
+
+    while (remaining > 0.1 && reflections <= mirrorStates.length * 2) {
+      let nearestDistance = Math.min(remaining, getRayBoundaryDistance(origin, direction));
+      let hitMirror = null;
+      for (const solid of LEVEL_SOLIDS) {
+        const distance = rayRectangleDistance(origin, direction, solid);
+        if (distance > 1e-5 && distance < nearestDistance) {
+          nearestDistance = distance;
+          hitMirror = null;
+        }
+      }
+      for (const mirror of mirrorStates) {
+        if (!mirror.active) continue;
+        const hit = rayMirrorIntersection(origin, direction, mirror, nearestDistance);
+        if (hit && hit.distance < nearestDistance) {
+          nearestDistance = hit.distance;
+          hitMirror = mirror;
+        }
+      }
+
+      const end = {
+        x: origin.x + direction.x * nearestDistance,
+        y: origin.y + direction.y * nearestDistance
+      };
+      segments.push({ start: origin, end });
+      remaining -= nearestDistance;
+      if (!hitMirror) break;
+
+      direction = reflectDirection(direction, hitMirror.rotation);
+      origin = {
+        x: end.x + direction.x * 0.01,
+        y: end.y + direction.y * 0.01
+      };
+      remaining -= 0.01;
+      reflections += 1;
+    }
+    return segments;
+  }
+
+  function segmentIntersectsRectangle(segment, rectangle, thickness) {
+    const expanded = {
+      x: rectangle.x - thickness / 2,
+      y: rectangle.y - thickness / 2,
+      width: rectangle.width + thickness,
+      height: rectangle.height + thickness
+    };
+    const startInside = segment.start.x >= expanded.x &&
+      segment.start.x <= expanded.x + expanded.width &&
+      segment.start.y >= expanded.y &&
+      segment.start.y <= expanded.y + expanded.height;
+    if (startInside) return true;
+
+    const deltaX = segment.end.x - segment.start.x;
+    const deltaY = segment.end.y - segment.start.y;
+    const length = Math.hypot(deltaX, deltaY);
+    if (length <= 1e-5) return false;
+    const direction = { x: deltaX / length, y: deltaY / length };
+    return rayRectangleDistance(segment.start, direction, expanded) <= length + 1e-5;
+  }
+
+  function isPlayerInLightBeam() {
+    return lightBeamStates.active && lightBeamStates.segments.some((segment) =>
+      segmentIntersectsRectangle(segment, playerState, lightBeamStates.thickness)
+    );
   }
 
   function isPlayerNearEmitter() {
@@ -85,21 +278,32 @@
     return true;
   }
 
+  function interactWithNearbyObject() {
+    if (gameState.screen !== "playing") return false;
+    return rotateNearbyMirror() || toggleLightEmitter();
+  }
+
+  function getInteractionInstruction() {
+    const nearbyMirror = getNearbyMirror();
+    if (nearbyMirror) return `E  Rotate ${nearbyMirror.id.replace("-", " ")} 45°`;
+    if (isPlayerNearEmitter()) {
+      return lightBeamStates.active ? "E  Deactivate light emitter" : "E  Activate light emitter";
+    }
+    const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
+    if (selectedMirror) return `Selected ${selectedMirror.id.replace("-", " ")} · move closer`;
+    return "Click mirror to select · E to rotate nearby";
+  }
+
   function updateInteractionPrompt() {
     if (!emitterInstructionElement) return;
-    const nearby = isPlayerNearEmitter();
-    const message = !nearby
-      ? "Move closer to the emitter"
-      : lightBeamStates.active ? "E  Deactivate light" : "E  Activate light";
+    const nearby = Boolean(getNearbyMirror()) || isPlayerNearEmitter();
+    const message = getInteractionInstruction();
     if (emitterInstructionElement.textContent !== message) {
       emitterInstructionElement.textContent = message;
     }
     emitterInstructionElement.parentElement.classList.toggle("is-nearby", nearby);
     emitterInstructionElement.parentElement.classList.toggle("is-active", lightBeamStates.active);
-  }
-
-  function isPlayerInLightBeam() {
-    return lightBeamStates.active && rectanglesOverlap(playerState, getLightBeamBounds(lightBeamStates));
+    emitterInstructionElement.parentElement.classList.toggle("has-selection", Boolean(mirrorSystemState.selectedMirrorId));
   }
 
   function movePlayerAxis(player, amount, axis, solids) {
@@ -270,7 +474,7 @@
     drawLightEmitter(LIGHT_EMITTER.x, LIGHT_EMITTER.y, time);
     drawVent(272, 118, 100, 26);
     drawVent(822, 118, 104, 26);
-    drawPlatform(276, 346, 50, 12);
+    drawPlatform(72, 346, 50, 12);
     drawPlatform(554, 346, 50, 12);
     drawPipe(36, 383, 928, 15, "#3d4445");
     drawValve(290, 390, 14);
