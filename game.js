@@ -1166,7 +1166,7 @@
       }
       return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / CLICK EMPTY TO DESELECT`;
     }
-    if (gearStates.gateReleasedAt !== null) return "FOUR ELEMENTAL LOCKS OPEN / EXIT GATE RELEASED";
+    if (gearStates.gateReleasedAt !== null) return "EXIT GATE RELEASED / MOVE THROUGH TO THE RIGHT";
     if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
@@ -3172,7 +3172,7 @@
     if (gameState.screen === "level2" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
-        drawLevel2SlagObstacles(gameState.elapsed);
+      drawLevel2SlagObstacles(gameState.elapsed);
       drawLevel2Rings(ringStates.animationTime);
       drawLevel2ElementalLocks(gameState.elapsed);
       drawLevel2LightBeam();
