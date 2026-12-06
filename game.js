@@ -1848,10 +1848,10 @@
     ctx.fillStyle = "#d6a75e";
     ctx.font = "700 10px monospace";
     ctx.textAlign = "left";
-    ctx.fillText("TRANSMISSION BAY / SECTOR 02", 30, 52);
+    ctx.fillText("TRANSMISSION BAY / SECTOR 02", 390, 52);
     ctx.fillStyle = "#7f8a86";
     ctx.font = "8px monospace";
-    ctx.fillText("DRIVE TRAIN 07-B", 30, 65);
+    ctx.fillText("DRIVE TRAIN 07-B", 390, 65);
   }
 
   function drawGear(gear, time) {
@@ -1908,9 +1908,16 @@
     ctx.fill();
     ctx.strokeStyle = gear.active ? "#ffe0a2" : "#a5b0ab";
     ctx.lineWidth = 2;
+    const markerAngle = (gear.role === "driven" ? -gear.alignmentRotation : -90) * Math.PI / 180;
     ctx.beginPath();
-    ctx.moveTo(0, -gear.radius * 0.16);
-    ctx.lineTo(0, -gear.radius * 0.7);
+    ctx.moveTo(
+      Math.cos(markerAngle) * gear.radius * 0.16,
+      Math.sin(markerAngle) * gear.radius * 0.16
+    );
+    ctx.lineTo(
+      Math.cos(markerAngle) * gear.radius * 0.7,
+      Math.sin(markerAngle) * gear.radius * 0.7
+    );
     ctx.stroke();
     ctx.restore();
 
@@ -2059,9 +2066,6 @@
       PlayerSystem.draw(ctx, gameState.playerState);
     } else if (gameState.screen === "levels") {
       drawSceneTitle("SELECT A SECTOR", "The foundry opens one hall at a time");
-      PlayerSystem.draw(ctx, gameState.playerState);
-    } else if (gameState.screen === "level2") {
-      drawSceneTitle("THE CASTING PIT", "LEVEL 2 UNLOCKED / PLAYABLE CONTENT COMING SOON");
       PlayerSystem.draw(ctx, gameState.playerState);
     } else {
       PlayerSystem.draw(ctx, gameState.playerState);
