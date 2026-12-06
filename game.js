@@ -80,10 +80,53 @@
     emitter: { start: 240, end: 680, duration: 0.18, volume: 0.05, type: "triangle" },
     filter: { start: 760, end: 420, duration: 0.12, volume: 0.045, type: "sine" },
     mirror: { start: 360, end: 520, duration: 0.14, volume: 0.05, type: "triangle" },
+    gear: { start: 180, end: 460, duration: 0.2, volume: 0.055, type: "sawtooth" },
     lock: { start: 520, end: 1040, duration: 0.26, volume: 0.06, type: "sine" },
     door: { start: 170, end: 360, duration: 0.42, volume: 0.065, type: "sawtooth" },
     complete: { start: 660, end: 990, duration: 0.38, volume: 0.06, type: "triangle" }
   };
+  const LEVEL2_GATE_SOLID = { x: 818, y: 272, width: 28, height: 158 };
+  const gearStates = {
+    interactionRange: 76,
+    stepsToRelease: 8,
+    driverSteps: 0,
+    mechanismUnlocked: false,
+    gateReleasedAt: null,
+    feedback: "",
+    feedbackUntil: 0,
+    gears: [
+      {
+        id: "gear-a",
+        name: "GEAR A",
+        role: "driver",
+        position: { x: 362, y: 350 },
+        radius: 42,
+        teeth: 12,
+        rotation: 0,
+        targetRotation: 0,
+        speed: 0,
+        active: false,
+        phaseOffset: 0
+      },
+      {
+        id: "gear-b",
+        name: "GEAR B",
+        role: "driven",
+        position: { x: 440, y: 350 },
+        radius: 28,
+        teeth: 8,
+        rotation: 22.5,
+        targetRotation: 22.5,
+        speed: 0,
+        active: false,
+        phaseOffset: 22.5,
+        alignmentRotation: 202.5
+      }
+    ]
+  };
+  const GEAR_TURN_ANGLE = 45;
+  const GEAR_ROTATION_SPEED = 180;
+  const LEVEL2_GATE_OPEN_DURATION = 0.9;
   let emitterInstructionElement = null;
 
   function playSound(name) {
@@ -175,6 +218,61 @@
     return getEnvironmentSolids().concat(
       mirrorStates.filter((mirror) => mirror.active).map(getMirrorBounds)
     );
+  }
+
+  function getGearById(id) {
+    return gearStates.gears.find((gear) => gear.id === id);
+  }
+
+  function getGearBounds(gear) {
+    const extent = gear.radius + 5;
+    return {
+      x: gear.position.x - extent,
+      y: gear.position.y - extent,
+      width: extent * 2,
+      height: extent * 2
+    };
+  }
+
+  function getGearRatio() {
+    return getGearById("gear-a").radius / getGearById("gear-b").radius;
+  }
+
+  function isLevel2GateOpen() {
+    if (!gearStates.mechanismUnlocked || gearStates.gateReleasedAt === null) return false;
+    return gameState.elapsed - gearStates.gateReleasedAt >= LEVEL2_GATE_OPEN_DURATION;
+  }
+
+  function getLevel2CollisionRects() {
+    const solids = [
+      { x: 0, y: PLAY_AREA.floor, width: WIDTH, height: HEIGHT - PLAY_AREA.floor },
+      ...gearStates.gears.map(getGearBounds)
+    ];
+    if (!isLevel2GateOpen()) solids.push(LEVEL2_GATE_SOLID);
+    return solids;
+  }
+
+  function resetLevel2Gears() {
+    const driver = getGearById("gear-a");
+    const driven = getGearById("gear-b");
+    gearStates.driverSteps = 0;
+    gearStates.mechanismUnlocked = false;
+    gearStates.gateReleasedAt = null;
+    gearStates.feedback = "";
+    gearStates.feedbackUntil = 0;
+    driver.rotation = 0;
+    driver.targetRotation = 0;
+    driver.speed = 0;
+    driver.active = false;
+    driven.rotation = driven.phaseOffset;
+    driven.targetRotation = driven.phaseOffset;
+    driven.speed = 0;
+    driven.active = false;
+  }
+
+  function setGearFeedback(message, duration = 2.4) {
+    gearStates.feedback = message;
+    gearStates.feedbackUntil = gameState.elapsed + duration;
   }
 
   function getEnvironmentSolids() {
@@ -589,6 +687,101 @@
       "has-selection",
       Boolean(mirrorSystemState.selectedMirrorId || filterSystemState.selectedFilterId)
     );
+  }
+
+  function getDrivingGearDistance() {
+    const driver = getGearById("gear-a");
+    const playerBounds = {
+      x: playerState.x,
+      y: playerState.y,
+      width: playerState.width,
+      height: playerState.height
+    };
+    return Collision.rectangleDistance(playerBounds, getGearBounds(driver));
+  }
+
+  function isPlayerNearDrivingGear() {
+    return getDrivingGearDistance() <= gearStates.interactionRange;
+  }
+
+  function getLevel2InteractionInstruction() {
+    if (gearStates.mechanismUnlocked) return "GEAR B ALIGNED / GATE RELEASED";
+    if (!isPlayerNearDrivingGear()) return "APPROACH GEAR A / PRESS E TO DRIVE THE GEAR TRAIN";
+    return gearStates.driverSteps === 0
+      ? "E ENGAGE GEAR A / GEAR B WILL TURN OPPOSITE"
+      : `E TURN GEAR A / ${gearStates.stepsToRelease - gearStates.driverSteps} STEPS TO ALIGN GEAR B`;
+  }
+
+  function updateLevel2InteractionPrompt() {
+    if (!emitterInstructionElement) return;
+    const message = getLevel2InteractionInstruction();
+    if (emitterInstructionElement.textContent !== message) {
+      emitterInstructionElement.textContent = message;
+    }
+    emitterInstructionElement.parentElement.classList.toggle("is-nearby", isPlayerNearDrivingGear());
+    emitterInstructionElement.parentElement.classList.toggle(
+      "is-active",
+      gearStates.gears.every((gear) => gear.active)
+    );
+    emitterInstructionElement.parentElement.classList.remove("has-selection");
+  }
+
+  function interactWithLevel2Gear() {
+    if (gameState.screen !== "level2" || !isPlayerNearDrivingGear()) return false;
+    if (gearStates.mechanismUnlocked) {
+      setGearFeedback("GATE RELEASED / GEAR TRAIN HOLDING");
+      return true;
+    }
+
+    const driver = getGearById("gear-a");
+    const driven = getGearById("gear-b");
+    driver.active = true;
+    driven.active = true;
+    gearStates.driverSteps = Math.min(gearStates.driverSteps + 1, gearStates.stepsToRelease);
+    driver.targetRotation += GEAR_TURN_ANGLE;
+    driven.targetRotation = driven.phaseOffset - driver.targetRotation * getGearRatio();
+    playSound("gear");
+
+    if (gearStates.driverSteps === gearStates.stepsToRelease) {
+      setGearFeedback("FINAL TURN / GEAR B ALIGNING");
+    } else {
+      setGearFeedback(`GEAR B COUNTER-ROTATING / ${gearStates.driverSteps} OF ${gearStates.stepsToRelease}`);
+    }
+    return true;
+  }
+
+  function updateLevel2Gears(deltaSeconds) {
+    const driver = getGearById("gear-a");
+    const driven = getGearById("gear-b");
+    const remaining = driver.targetRotation - driver.rotation;
+    let rotationStep = 0;
+    if (deltaSeconds > 0 && Math.abs(remaining) > 0.001) {
+      rotationStep = Math.sign(remaining) * Math.min(Math.abs(remaining), GEAR_ROTATION_SPEED * deltaSeconds);
+      driver.rotation += rotationStep;
+    }
+
+    if (Math.abs(driver.targetRotation - driver.rotation) <= 0.001) {
+      driver.rotation = driver.targetRotation;
+      driver.speed = 0;
+    } else {
+      driver.speed = rotationStep / deltaSeconds;
+    }
+    driven.rotation = driven.phaseOffset - driver.rotation * getGearRatio();
+    driven.targetRotation = driven.phaseOffset - driver.targetRotation * getGearRatio();
+    driven.speed = -driver.speed * getGearRatio();
+
+    if (!gearStates.mechanismUnlocked && gearStates.driverSteps === gearStates.stepsToRelease) {
+      const targetAngle = ((driven.targetRotation % 360) + 360) % 360;
+      const targetDifference = Math.abs(targetAngle - driven.alignmentRotation);
+      const alignmentDifference = Math.min(targetDifference, 360 - targetDifference);
+      if (driver.speed === 0 && alignmentDifference <= 0.1 &&
+          Math.abs(driven.rotation - driven.targetRotation) <= 0.001) {
+        gearStates.mechanismUnlocked = true;
+        gearStates.gateReleasedAt = gameState.elapsed;
+        setGearFeedback("GEAR B ALIGNED / CASTING GATE RELEASED", 4);
+        playSound("door");
+      }
+    }
   }
 
   function showSlagResetMessage() {
