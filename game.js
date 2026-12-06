@@ -833,7 +833,7 @@
       ctx.globalAlpha = pulse * 0.42;
       ctx.strokeStyle = segment.color;
       ctx.lineWidth = 19;
-      ctx.shadowColor = lightBeamStates.color;
+      ctx.shadowColor = segment.color;
       ctx.shadowBlur = 24;
       ctx.stroke();
       ctx.globalAlpha = 0.78 + pulse * 0.2;
