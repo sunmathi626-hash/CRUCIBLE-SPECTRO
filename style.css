@@ -206,15 +206,32 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   cursor: pointer;
   pointer-events: auto;
 }
-.game-bottom-note {
+.movement-panel {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
+  bottom: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid rgba(220, 174, 104, .45);
+  background: rgba(15, 17, 18, .86);
   color: #d1c7b5;
-  font-size: 8px;
-  letter-spacing: .08em;
-  text-shadow: 0 1px 3px #000;
+  font: 8px Consolas, "Courier New", monospace;
+  letter-spacing: .06em;
+  pointer-events: none;
 }
+.movement-label { color: #e6b362; }
+.movement-keys { display: flex; gap: 2px; }
+.wasd-keys { display: grid; grid-template-columns: repeat(3, 17px); grid-template-rows: 17px 17px; }
+.wasd-keys kbd:first-child { grid-column: 2; }
+.movement-panel kbd {
+  min-width: 17px;
+  height: 17px;
+  font-size: 8px;
+}
+.movement-divider { color: #848781; }
+.movement-divider + .movement-keys kbd { min-width: 18px; }
 .keyboard-hint { display: flex; justify-content: space-between; margin: 15px 2px 0; color: #848781; font-size: 9px; letter-spacing: .035em; }
 .keyboard-hint span { color: #676b68; }
 
@@ -231,6 +248,10 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .level-card small { font-size: 8px; }
   .keyboard-hint { display: block; font-size: 8px; }
   .keyboard-hint span { float: right; }
+  .movement-panel { bottom: 7px; left: 7px; gap: 4px; padding: 5px 6px; font-size: 7px; }
+  .movement-panel kbd { min-width: 14px; height: 14px; font-size: 7px; }
+  .wasd-keys { grid-template-columns: repeat(3, 14px); grid-template-rows: 14px 14px; }
+  .movement-divider + .movement-keys kbd { min-width: 15px; }
 }
 
 @media (max-height: 450px) and (min-width: 601px) {

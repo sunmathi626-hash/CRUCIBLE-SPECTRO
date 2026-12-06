@@ -7,9 +7,134 @@
   const ctx = canvas.getContext("2d");
   const screenUi = document.getElementById("screen-ui");
 
+  const PLAYER_SPEED = 210;
+  const PLAYER_ACCELERATION = 1500;
+  const PLAYER_FRICTION = 1800;
+  const PLAY_AREA = { left: 12, right: WIDTH - 12, top: 112, floor: 430 };
+  const LEVEL_SOLIDS = [
+    { x: 78, y: 247, width: 208, height: 183 },
+    { x: 414, y: 247, width: 208, height: 183 },
+    { x: 748, y: 247, width: 208, height: 183 },
+  ];
+
+  function createPlayerState(x = 28, y = PLAY_AREA.floor - 48) {
+    return {
+      x,
+      y,
+      width: 30,
+      height: 48,
+      speed: PLAYER_SPEED,
+      direction: "right",
+      isMoving: false,
+      velocityX: 0,
+      velocityY: 0,
+      animationTime: 0
+    };
+  }
+
+  function rectanglesOverlap(first, second) {
+    return first.x < second.x + second.width &&
+      first.x + first.width > second.x &&
+      first.y < second.y + second.height &&
+      first.y + first.height > second.y;
+  }
+
+  function movePlayerAxis(player, amount, axis, solids) {
+    if (amount === 0) return;
+    player[axis] += amount;
+    for (const solid of solids) {
+      if (!rectanglesOverlap(player, solid)) continue;
+      if (axis === "x") {
+        player.x = amount > 0 ? solid.x - player.width : solid.x + solid.width;
+        player.velocityX = 0;
+      } else {
+        player.y = amount > 0 ? solid.y - player.height : solid.y + solid.height;
+        player.velocityY = 0;
+      }
+    }
+  }
+
+  function updatePlayer(player, keys, deltaSeconds, solids = LEVEL_SOLIDS) {
+    const horizontal = Number(keys.has("d") || keys.has("ArrowRight")) -
+      Number(keys.has("a") || keys.has("ArrowLeft"));
+    const vertical = Number(keys.has("s") || keys.has("ArrowDown")) -
+      Number(keys.has("w") || keys.has("ArrowUp"));
+    const magnitude = Math.hypot(horizontal, vertical) || 1;
+    const targetX = horizontal / magnitude * player.speed;
+    const targetY = vertical / magnitude * player.speed;
+
+    function approach(current, target, step) {
+      if (current < target) return Math.min(current + step, target);
+      if (current > target) return Math.max(current - step, target);
+      return current;
+    }
+
+    const accelerating = horizontal !== 0 || vertical !== 0;
+    const rate = (accelerating ? PLAYER_ACCELERATION : PLAYER_FRICTION) * deltaSeconds;
+    player.velocityX = approach(player.velocityX, targetX, rate);
+    player.velocityY = approach(player.velocityY, targetY, rate);
+    if (Math.abs(player.velocityX) < 0.1) player.velocityX = 0;
+    if (Math.abs(player.velocityY) < 0.1) player.velocityY = 0;
+
+    if (horizontal !== 0) player.direction = horizontal < 0 ? "left" : "right";
+    movePlayerAxis(player, player.velocityX * deltaSeconds, "x", solids);
+    movePlayerAxis(player, player.velocityY * deltaSeconds, "y", solids);
+
+    const boundedX = Math.max(PLAY_AREA.left, Math.min(PLAY_AREA.right - player.width, player.x));
+    const boundedY = Math.max(PLAY_AREA.top, Math.min(PLAY_AREA.floor - player.height, player.y));
+    if (boundedX !== player.x) player.velocityX = 0;
+    if (boundedY !== player.y) player.velocityY = 0;
+    player.x = boundedX;
+    player.y = boundedY;
+    player.isMoving = Math.hypot(player.velocityX, player.velocityY) > 8;
+    if (player.isMoving) player.animationTime += deltaSeconds * Math.hypot(player.velocityX, player.velocityY) / player.speed;
+    else player.animationTime += deltaSeconds;
+  }
+
+  function drawPlayerSprite(context, player) {
+    const { x, y, width, height, direction, isMoving, animationTime } = player;
+    const stride = isMoving ? Math.sin(animationTime * 12) * 3 : 0;
+    const bob = isMoving ? Math.abs(Math.sin(animationTime * 12)) * 1.5 : Math.sin(animationTime * 2.4) * 1;
+    context.save();
+    context.translate(Math.round(x + width / 2), Math.round(y + bob));
+    if (direction === "left") context.scale(-1, 1);
+    context.translate(-width / 2, 0);
+
+    context.fillStyle = "rgba(0,0,0,.42)";
+    context.beginPath();
+    context.ellipse(width / 2, height - 1, 13, 3, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#101415";
+    context.fillRect(3, height - 9 + stride, 10, 9);
+    context.fillRect(width - 13, height - 9 - stride, 10, 9);
+    context.fillStyle = "#d7d1bd";
+    context.fillRect(2, 16, width - 4, height - 25);
+    context.fillStyle = "#8c4930";
+    context.fillRect(3, 24, width - 6, 12);
+    context.fillStyle = "#e7a847";
+    context.fillRect(4, 7 + bob * 0.2, width - 8, 13);
+    context.fillStyle = "#242728";
+    context.fillRect(6, 3 + bob * 0.2, width - 12, 9);
+    context.fillStyle = "#f4d276";
+    context.fillRect(width - 11, 12 + bob * 0.2, 4, 3);
+    context.fillStyle = "#757c78";
+    context.fillRect(0, 24 + stride, 4, 13);
+    context.fillRect(width - 4, 24 - stride, 4, 13);
+    context.restore();
+  }
+
+  const PlayerSystem = Object.freeze({
+    createState: createPlayerState,
+    update: updatePlayer,
+    draw: drawPlayerSprite,
+    collides: rectanglesOverlap
+  });
+  window.FoundryPlayerSystem = PlayerSystem;
+  const playerState = createPlayerState();
+
   const gameState = {
     screen: "menu",
-    player: { x: 168, y: 440, width: 30, height: 48, speed: 3.2 },
+    playerState,
     keys: new Set(),
     elapsed: 0,
     lastFrame: 0,
@@ -228,29 +353,6 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawPlayer() {
-    const { x, y, width, height } = gameState.player;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = "#101415";
-    ctx.fillRect(3, height - 9, 10, 9);
-    ctx.fillRect(width - 13, height - 9, 10, 9);
-    ctx.fillStyle = "#d7d1bd";
-    ctx.fillRect(2, 16, width - 4, height - 25);
-    ctx.fillStyle = "#8c4930";
-    ctx.fillRect(3, 24, width - 6, 12);
-    ctx.fillStyle = "#e7a847";
-    ctx.fillRect(4, 7, width - 8, 13);
-    ctx.fillStyle = "#242728";
-    ctx.fillRect(6, 3, width - 12, 9);
-    ctx.fillStyle = "#f4d276";
-    ctx.fillRect(width - 11, 12, 4, 3);
-    ctx.fillStyle = "#757c78";
-    ctx.fillRect(0, 24, 4, 13);
-    ctx.fillRect(width - 4, 24, 4, 13);
-    ctx.restore();
-  }
-
   function drawSceneTitle(title, subtitle) {
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,.44)";
@@ -299,26 +401,26 @@
     drawBackground(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
-      drawPlayer();
+      PlayerSystem.draw(ctx, gameState.playerState);
     } else if (gameState.screen === "instructions") {
       drawSceneTitle("FIELD NOTES", "A few things to know before entering the works");
-      drawPlayer();
+      PlayerSystem.draw(ctx, gameState.playerState);
     } else if (gameState.screen === "levels") {
       drawSceneTitle("SELECT A SECTOR", "The foundry opens one hall at a time");
-      drawPlayer();
+      PlayerSystem.draw(ctx, gameState.playerState);
     } else {
       drawHud();
-      drawPlayer();
+      PlayerSystem.draw(ctx, gameState.playerState);
     }
   }
 
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
-    if (gameState.screen !== "playing") return;
-    const { player, keys } = gameState;
-    const direction = Number(keys.has("ArrowRight") || keys.has("d")) -
-      Number(keys.has("ArrowLeft") || keys.has("a"));
-    player.x = Math.max(28, Math.min(WIDTH - player.width - 28, player.x + direction * player.speed * deltaSeconds * 60));
+    if (gameState.screen === "playing") {
+      PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds);
+    } else {
+      gameState.playerState.animationTime += deltaSeconds;
+    }
   }
 
   function renderOverlay() {
@@ -368,15 +470,19 @@
           <span class="live-dot"></span> SHIFT IN PROGRESS
           <button class="pause-button" data-action="menu" aria-label="Return to menu">Ⅱ</button>
         </div>
-        <div class="game-bottom-note">A / D &nbsp; OR &nbsp; ← / → &nbsp; TO WALK</div>`;
+        <div class="movement-panel">
+          <span class="movement-label">MOVE</span>
+          <span class="movement-keys wasd-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          <span class="movement-divider">or</span>
+          <span class="movement-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+        </div>`;
     }
   }
 
   function handleAction(action) {
     if (action === "start") {
       gameState.screen = "playing";
-      gameState.player.x = 168;
-      gameState.player.y = 440;
+      Object.assign(playerState, createPlayerState());
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
@@ -400,7 +506,7 @@
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
-    if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
     if (event.key === "Escape" && gameState.screen !== "menu") handleAction("menu");
   });
   window.addEventListener("keyup", (event) => {
