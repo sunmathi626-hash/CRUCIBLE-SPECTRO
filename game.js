@@ -155,16 +155,17 @@
   }
 
   function getNearbyFilterEntry() {
-    const playerRight = playerState.x + playerState.width;
-    const playerBottom = playerState.y + playerState.height;
+    const playerBounds = {
+      x: playerState.x,
+      y: playerState.y,
+      width: playerState.width,
+      height: playerState.height
+    };
     const nearbyFilters = filterStates.map((filter) => {
       const bounds = getFilterBounds(filter);
       return {
         filter,
-        distance: Collision.rectangleDistance(
-          { x: playerState.x, y: playerState.y, width: playerState.width, height: playerState.height },
-          bounds
-        )
+        distance: Collision.rectangleDistance(playerBounds, bounds)
       };
     }).filter((entry) => entry.distance <= filterSystemState.interactionRange);
 
@@ -258,14 +259,20 @@
       let nearestDistance = Math.min(remaining, getRayBoundaryDistance(origin, direction));
       let hitMirror = null;
       let hitFilter = null;
+      let blockedAtOrigin = false;
       for (const solid of getEnvironmentSolids()) {
         const distance = Collision.rayRectangleDistance(origin, direction, solid);
+        if (distance <= 1e-5) {
+          blockedAtOrigin = true;
+          break;
+        }
         if (distance > 1e-5 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
           hitFilter = null;
         }
       }
+      if (blockedAtOrigin) break;
       for (const filter of filterStates) {
         const bounds = getFilterBounds(filter);
         const originInside = origin.x > bounds.x + 1e-5 &&
@@ -274,7 +281,7 @@
           origin.y < bounds.y + bounds.height - 1e-5;
         if (originInside) continue;
         const distance = Collision.rayRectangleDistance(origin, direction, bounds);
-        if (distance > 1e-5 && distance < nearestDistance) {
+        if (distance >= 0 && distance < nearestDistance) {
           nearestDistance = distance;
           hitMirror = null;
           hitFilter = filter;
@@ -468,23 +475,30 @@
     const stepCount = Math.max(1, Math.ceil(Math.abs(amount) / 8));
     const step = amount / stepCount;
     for (let index = 0; index < stepCount; index += 1) {
+      const previousBounds = {
+        x: player.x,
+        y: player.y,
+        width: player.width,
+        height: player.height
+      };
       player[axis] += step;
       for (const solid of solids) {
         if (!Collision.rectanglesOverlap(player, solid)) continue;
         const slag = slagObstacleStates.find((obstacle) => obstacle === solid);
         if (slag) slagContacts.add(slag.id);
+        const alreadyOverlapping = Collision.rectanglesOverlap(previousBounds, solid);
         if (axis === "x") {
-          const direction = amount > 0
+          const direction = !alreadyOverlapping && amount > 0
             ? -1
-            : amount < 0
+            : !alreadyOverlapping && amount < 0
               ? 1
               : player.x + player.width / 2 < solid.x + solid.width / 2 ? -1 : 1;
           player.x = direction < 0 ? solid.x - player.width : solid.x + solid.width;
           player.velocityX = 0;
         } else {
-          const direction = amount > 0
+          const direction = !alreadyOverlapping && amount > 0
             ? -1
-            : amount < 0
+            : !alreadyOverlapping && amount < 0
               ? 1
               : player.y + player.height / 2 < solid.y + solid.height / 2 ? -1 : 1;
           player.y = direction < 0 ? solid.y - player.height : solid.y + solid.height;

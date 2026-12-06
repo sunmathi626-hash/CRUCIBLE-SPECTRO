@@ -63,7 +63,8 @@
     }
 
     if (exit <= EPSILON) return Infinity;
-    return entry > EPSILON ? entry : exit;
+    if (entry >= -EPSILON) return Math.max(0, entry);
+    return exit > EPSILON ? 0 : Infinity;
   }
 
   function crossProduct(first, second) {
