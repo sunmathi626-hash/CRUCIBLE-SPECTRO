@@ -917,30 +917,112 @@
   }
 
   function getLevel2InteractionInstruction() {
+    const selectedMirror = getSelectedLevel2Mirror();
+    if (selectedMirror) {
+      const mirrorDistance = Collision.rectangleDistance(
+        playerState,
+        Collision.rotatedRectangleBounds(selectedMirror.position, selectedMirror.size, selectedMirror.rotation)
+      );
+      if (mirrorDistance > ringStates.interactionRange) {
+        return `SELECTED ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / MOVE CLOSER / E ROTATES +45°`;
+      }
+      const ring = ringStates.rings.find((item) => item.id === selectedMirror.ringId);
+      if (ring && Math.abs(ring.speed) > 0.01) return "WAIT FOR THE RING TO STOP / THEN E ROTATES MIRROR +45°";
+      if (Math.abs(selectedMirror.targetLocalRotation - selectedMirror.localRotation) > 0.01) {
+        return "MIRROR ROTATING / WAIT FOR ALIGNMENT";
+      }
+      return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / RING-DRIVEN`;
+    }
     if (gearStates.gateReleasedAt !== null) return "GEAR TRAIN AND LIGHT PATH ALIGNED / GATE RELEASED";
-    if (!isPlayerNearDrivingGear()) return "APPROACH GEAR A / PRESS E TO DRIVE THE GEAR TRAIN";
+    if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
       return "GEAR TRAIN MOVING / WAIT BEFORE THE NEXT TURN";
     }
-    if (gearStates.mechanismUnlocked) return "E TURN GEAR A / AIM BOTH RING MIRRORS AT THE RECEIVER";
+    if (gearStates.mechanismUnlocked) return "E TURN GEAR A / CLICK A MIRROR TO SELECT AND TUNE";
     return gearStates.driverSteps === 0
-      ? "E ENGAGE GEAR A / GEAR B WILL TURN OPPOSITE"
-      : `E TURN GEAR A / ${gearStates.stepsToRelease - gearStates.driverSteps} STEPS TO ALIGN GEAR B`;
+      ? "E ENGAGE GEAR A / CLICK A MIRROR TO SELECT"
+      : `E TURN GEAR A / ${gearStates.stepsToRelease - gearStates.driverSteps} STEPS LEFT`;
   }
 
   function updateLevel2InteractionPrompt() {
     if (!emitterInstructionElement) return;
     const message = getLevel2InteractionInstruction();
+    const selectedMirror = getSelectedLevel2Mirror();
+    const selectedMirrorIsNearby = selectedMirror &&
+      Collision.rectangleDistance(
+        playerState,
+        Collision.rotatedRectangleBounds(selectedMirror.position, selectedMirror.size, selectedMirror.rotation)
+      ) <= ringStates.interactionRange;
     if (emitterInstructionElement.textContent !== message) {
       emitterInstructionElement.textContent = message;
     }
-    emitterInstructionElement.parentElement.classList.toggle("is-nearby", isPlayerNearDrivingGear());
+    emitterInstructionElement.parentElement.classList.toggle(
+      "is-nearby",
+      isPlayerNearDrivingGear() || selectedMirrorIsNearby
+    );
     emitterInstructionElement.parentElement.classList.toggle(
       "is-active",
-      gearStates.gears.every((gear) => gear.active)
+      gearStates.gears.every((gear) => gear.active) || Boolean(selectedMirror && selectedMirror.beamDetected)
     );
-    emitterInstructionElement.parentElement.classList.remove("has-selection");
+    emitterInstructionElement.parentElement.classList.toggle("has-selection", Boolean(selectedMirror));
+  }
+
+  function getSelectedLevel2Mirror() {
+    return getRingMirrorWorldStates().find((mirror) => mirror.id === ringStates.selectedMirrorId) || null;
+  }
+
+  function getLevel2MirrorAt(point) {
+    const mirrors = getRingMirrorWorldStates();
+    for (let index = mirrors.length - 1; index >= 0; index -= 1) {
+      const mirror = mirrors[index];
+      if (Collision.pointInRotatedRectangle(point, mirror.position, mirror.size, mirror.rotation, 5)) {
+        return mirror;
+      }
+    }
+    return null;
+  }
+
+  function selectLevel2MirrorAt(point) {
+    const mirror = getLevel2MirrorAt(point);
+    ringStates.selectedMirrorId = mirror ? mirror.id : null;
+    if (mirror) playSound("select");
+    updateLevel2InteractionPrompt();
+  }
+
+  function interactWithLevel2Mirror() {
+    const selectedMirror = getSelectedLevel2Mirror();
+    if (!selectedMirror) return false;
+    const distance = Collision.rectangleDistance(
+      playerState,
+      Collision.rotatedRectangleBounds(selectedMirror.position, selectedMirror.size, selectedMirror.rotation)
+    );
+    if (distance > ringStates.interactionRange) {
+      setGearFeedback("MOVE CLOSER TO THE SELECTED MIRROR");
+      return true;
+    }
+
+    const ring = ringStates.rings.find((item) => item.id === selectedMirror.ringId);
+    const mirror = ring && ring.mirrors.find((item) => item.id === selectedMirror.id);
+    if (!ring || !mirror) return false;
+    if (Math.abs(ring.speed) > 0.01) {
+      setGearFeedback("WAIT FOR THE ROTATING RING TO SETTLE");
+      return true;
+    }
+    if (Math.abs(mirror.targetLocalRotation - mirror.localRotation) > 0.01) {
+      setGearFeedback("WAIT FOR THE MIRROR TO SETTLE");
+      return true;
+    }
+
+    mirror.targetLocalRotation += GEAR_TURN_ANGLE;
+    playSound("mirror");
+    setGearFeedback(`${mirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / ROTATING +45°`);
+    return true;
+  }
+
+  function interactWithLevel2Object() {
+    if (ringStates.selectedMirrorId) return interactWithLevel2Mirror();
+    return interactWithLevel2Gear();
   }
 
   function interactWithLevel2Gear() {
@@ -1023,34 +1105,31 @@
     }));
   }
 
-  function traceLevel2LightBeam() {
-    const beam = ringStates.beam;
-    const receiver = ringStates.receiver;
+  function isMirrorRouteAligned(hitMirrorIds, requiredMirrorIds) {
+    let expectedIndex = 0;
+    hitMirrorIds.forEach((mirrorId) => {
+      if (mirrorId === requiredMirrorIds[expectedIndex]) expectedIndex += 1;
+    });
+    return expectedIndex === requiredMirrorIds.length;
+  }
+
+  function traceLevel2Beam(beam, mirrors) {
+    const receiver = ringStates.receivers.find((item) => item.id === beam.receiverId);
+    if (!receiver || !beam.active) {
+      beam.status = "OFF";
+      beam.routeAligned = false;
+      return;
+    }
+
     const receiverBounds = {
       x: receiver.position.x - receiver.size.width / 2,
       y: receiver.position.y - receiver.size.height / 2,
       width: receiver.size.width,
       height: receiver.size.height
     };
-    const mirrors = getRingMirrorWorldStates();
     const hitMirrorIds = [];
     beam.segments = [];
-    receiver.beamDetected = false;
-    receiver.active = false;
-    ringStates.rings.forEach((ring) => {
-      ring.alignmentStatus = ring.id === "ring-a" ? "WAITING FOR BEAM" : "WAITING FOR RING A";
-      ring.mirrors.forEach((mirror) => {
-        mirror.beamDetected = false;
-      });
-    });
-
-    if (!beam.active) {
-      ringStates.lightAligned = false;
-      ringStates.alignmentStatus = "LIGHT SOURCE OFF";
-      return;
-    }
-
-    let origin = { ...beam.position };
+    let origin = { ...beam.source };
     let direction = { ...beam.direction };
     let remaining = beam.length;
     let reflections = 0;
@@ -1099,37 +1178,82 @@
       reflections += 1;
     }
 
-    const ringAIndex = hitMirrorIds.indexOf("ring-a-mirror");
-    const ringBIndex = hitMirrorIds.indexOf("ring-b-mirror");
-    const ringAFirst = ringAIndex >= 0 && ringBIndex > ringAIndex;
-    receiver.active = receiver.beamDetected && ringAFirst;
-    ringStates.lightAligned = receiver.active;
-    ringStates.rings[0].alignmentStatus = ringAFirst
-      ? "BEAM ROUTED"
-      : ringAIndex >= 0 ? "REFLECTING" : "WAITING FOR BEAM";
-    ringStates.rings[1].alignmentStatus = ringAFirst
-      ? receiver.active ? "RECEIVER LIT" : "REFLECTING"
-      : ringBIndex >= 0 ? "MISALIGNED" : "WAITING FOR RING A";
+    beam.hitMirrorIds = hitMirrorIds;
+    beam.receiverHit = receiver.beamDetected;
+    beam.routeAligned = receiver.beamDetected &&
+      receiver.color === beam.color &&
+      isMirrorRouteAligned(hitMirrorIds, beam.requiredMirrorIds);
+    receiver.active = beam.routeAligned;
+    beam.status = beam.routeAligned
+      ? "ALIGNED"
+      : receiver.beamDetected
+        ? "WRONG ROUTE"
+        : hitMirrorIds.length ? "REFLECTING" : "WAITING";
+  }
+
+  function traceLevel2LightBeam() {
+    const mirrors = getRingMirrorWorldStates();
+    ringStates.receivers.forEach((receiver) => {
+      receiver.beamDetected = false;
+      receiver.active = false;
+    });
+    ringStates.rings.forEach((ring) => {
+      ring.alignmentStatus = "WAITING FOR LIGHT";
+      ring.mirrors.forEach((mirror) => {
+        mirror.beamDetected = false;
+      });
+    });
+    ringStates.beams.forEach((beam) => traceLevel2Beam(beam, mirrors));
+    const alignedBeams = ringStates.beams.filter((beam) => beam.routeAligned).length;
+    const ringAAligned = ringStates.beams.every((beam) =>
+      beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[0])
+    );
+    const ringBAligned = ringStates.beams.every((beam) =>
+      beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[1])
+    );
+    ringStates.rings[0].alignmentStatus = ringAAligned
+      ? "ALL CHANNELS REFLECTED"
+      : `${ringStates.beams.filter((beam) =>
+        beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[0])
+      ).length}/3 CHANNELS`;
+    ringStates.rings[1].alignmentStatus = ringBAligned
+      ? "ALL CHANNELS REFLECTED"
+      : `${ringStates.beams.filter((beam) =>
+        beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[1])
+      ).length}/3 CHANNELS`;
+    ringStates.lightAligned = alignedBeams === ringStates.beams.length;
     ringStates.alignmentStatus = ringStates.lightAligned
-      ? "BOTH RINGS ALIGNED / RECEIVER LIT"
-      : `${ringStates.rings[0].alignmentStatus} / ${ringStates.rings[1].alignmentStatus}`;
+      ? "RED / BLUE / YELLOW RECEIVERS ALIGNED"
+      : `${alignedBeams}/3 COLOR PATHS ALIGNED`;
   }
 
   function updateLevel2Rings(deltaSeconds) {
-    ringStates.beam.animationTime += deltaSeconds;
+    ringStates.animationTime += deltaSeconds;
     ringStates.rings.forEach((ring) => {
       const gear = getGearById(ring.connectedGearId);
       ring.rotation = gear.rotation;
       ring.speed = gear.speed;
       ring.active = gear.active;
+      ring.mirrors.forEach((mirror) => {
+        const remaining = mirror.targetLocalRotation - mirror.localRotation;
+        if (Math.abs(remaining) <= 0.01) {
+          mirror.localRotation = mirror.targetLocalRotation;
+          return;
+        }
+        const rotationStep = Math.sign(remaining) * Math.min(Math.abs(remaining), 360 * deltaSeconds);
+        mirror.localRotation += rotationStep;
+      });
     });
     traceLevel2LightBeam();
 
-    const ringsSettled = ringStates.rings.every((ring) => Math.abs(ring.speed) < 0.01);
+    const ringsSettled = ringStates.rings.every((ring) =>
+      Math.abs(ring.speed) < 0.01 &&
+      ring.mirrors.every((mirror) => Math.abs(mirror.targetLocalRotation - mirror.localRotation) < 0.01)
+    );
     if (gearStates.mechanismUnlocked && ringStates.lightAligned && ringsSettled &&
         gearStates.gateReleasedAt === null) {
       gearStates.gateReleasedAt = gameState.elapsed;
-      setGearFeedback("RING BEAM ALIGNED / CASTING GATE RELEASED", 4);
+      setGearFeedback("ALL THREE COLOR PATHS ALIGNED / GATE RELEASED", 4);
       playSound("door");
     }
   }
@@ -2217,17 +2341,21 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      const markerAngle = ring.alignmentMarkerAngle * Math.PI / 180;
-      const markerStart = ring.radius - 6;
-      const markerEnd = ring.radius + (ring.active ? 5 : 2);
-      const markerX = Math.cos(markerAngle);
-      const markerY = Math.sin(markerAngle);
-      ctx.strokeStyle = ring.active ? "#fff0c8" : "#c2cbc5";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(markerX * markerStart, markerY * markerStart);
-      ctx.lineTo(markerX * markerEnd, markerY * markerEnd);
-      ctx.stroke();
+      ring.mirrors.forEach((mirror) => {
+        const markerAngle = mirror.orbitAngle * Math.PI / 180;
+        const markerStart = ring.radius - 6;
+        const markerEnd = ring.radius + (ring.active ? 5 : 2);
+        const markerX = Math.cos(markerAngle);
+        const markerY = Math.sin(markerAngle);
+        ctx.strokeStyle = ringStates.selectedMirrorId === mirror.id
+          ? "#fff0a8"
+          : mirror.beamDetected ? "#eaffff" : ring.active ? "#fff0c8" : "#c2cbc5";
+        ctx.lineWidth = ringStates.selectedMirrorId === mirror.id ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(markerX * markerStart, markerY * markerStart);
+        ctx.lineTo(markerX * markerEnd, markerY * markerEnd);
+        ctx.stroke();
+      });
       ctx.restore();
 
       ctx.fillStyle = ring.active ? color : "#a8b2ae";
@@ -2238,97 +2366,116 @@
   }
 
   function drawLevel2LightBeam() {
-    const beam = ringStates.beam;
-    if (!beam.active) return;
-    const pulse = (Math.sin(beam.animationTime * 8) + 1) / 2;
-    beam.segments.forEach((segment, index) => {
-      const deltaX = segment.end.x - segment.start.x;
-      const deltaY = segment.end.y - segment.start.y;
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.globalAlpha = 0.38 + pulse * 0.24;
-      ctx.strokeStyle = segment.color;
-      ctx.lineWidth = 14 + pulse * 3;
-      ctx.shadowColor = segment.color;
-      ctx.shadowBlur = 20 + pulse * 8;
-      ctx.beginPath();
-      ctx.moveTo(segment.start.x, segment.start.y);
-      ctx.lineTo(segment.end.x, segment.end.y);
-      ctx.stroke();
-      ctx.globalAlpha = 0.96;
-      ctx.lineWidth = 3;
-      ctx.shadowBlur = 8;
-      ctx.beginPath();
-      ctx.moveTo(segment.start.x, segment.start.y);
-      ctx.lineTo(segment.end.x, segment.end.y);
-      ctx.stroke();
+    const pulse = (Math.sin(ringStates.animationTime * 8) + 1) / 2;
+    ringStates.beams.forEach((beam) => {
+      if (!beam.active) return;
+      beam.segments.forEach((segment, index) => {
+        const deltaX = segment.end.x - segment.start.x;
+        const deltaY = segment.end.y - segment.start.y;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.globalAlpha = 0.38 + pulse * 0.24;
+        ctx.strokeStyle = segment.color;
+        ctx.lineWidth = 10 + pulse * 3;
+        ctx.shadowColor = segment.color;
+        ctx.shadowBlur = 18 + pulse * 8;
+        ctx.beginPath();
+        ctx.moveTo(segment.start.x, segment.start.y);
+        ctx.lineTo(segment.end.x, segment.end.y);
+        ctx.stroke();
+        ctx.globalAlpha = 0.96;
+        ctx.lineWidth = 2.5;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(segment.start.x, segment.start.y);
+        ctx.lineTo(segment.end.x, segment.end.y);
+        ctx.stroke();
 
-      const glintPosition = (beam.animationTime * 0.42 + index * 0.31) % 1;
-      ctx.globalAlpha = 0.72;
-      ctx.fillStyle = "#f4ffff";
-      ctx.beginPath();
-      ctx.arc(
-        segment.start.x + deltaX * glintPosition,
-        segment.start.y + deltaY * glintPosition,
-        2.2,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-      ctx.restore();
+        const glintPosition = (ringStates.animationTime * 0.42 + index * 0.31 + beam.id.length * 0.1) % 1;
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = "#f4ffff";
+        ctx.beginPath();
+        ctx.arc(
+          segment.start.x + deltaX * glintPosition,
+          segment.start.y + deltaY * glintPosition,
+          1.8,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
+      });
     });
   }
 
   function drawLevel2RingMirrors() {
     getRingMirrorWorldStates().forEach((mirror) => {
+      const selected = ringStates.selectedMirrorId === mirror.id;
       ctx.save();
       ctx.translate(mirror.position.x, mirror.position.y);
       ctx.rotate(mirror.rotation * Math.PI / 180);
-      ctx.shadowColor = mirror.beamDetected ? "#eaffff" : "#82dce2";
-      ctx.shadowBlur = mirror.beamDetected ? 18 : 7;
+      ctx.shadowColor = selected ? "#ffe39b" : mirror.beamDetected ? "#eaffff" : "#82dce2";
+      ctx.shadowBlur = selected ? 20 : mirror.beamDetected ? 18 : 7;
       ctx.fillStyle = "#111719";
       ctx.fillRect(-mirror.size.width / 2, -mirror.size.height / 2, mirror.size.width, mirror.size.height);
-      ctx.strokeStyle = mirror.beamDetected ? "#f5ffff" : "#a9e5e5";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = selected ? "#fff0b0" : mirror.beamDetected ? "#f5ffff" : "#a9e5e5";
+      ctx.lineWidth = selected ? 3 : 2;
       ctx.strokeRect(-mirror.size.width / 2, -mirror.size.height / 2, mirror.size.width, mirror.size.height);
       ctx.fillStyle = mirror.beamDetected ? "#ffffff" : "#d3f0e9";
       ctx.fillRect(-mirror.size.width / 2 + 3, -1, mirror.size.width - 6, 2);
+      if (selected) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(255,230,164,.8)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-mirror.size.width / 2 - 5, -mirror.size.height / 2 - 5, mirror.size.width + 10, mirror.size.height + 10);
+      }
       ctx.restore();
     });
   }
 
   function drawLevel2Optics(time) {
-    const source = ringStates.beam.position;
-    const receiver = ringStates.receiver;
     ctx.save();
     ctx.fillStyle = "#222a2b";
-    ctx.fillRect(32, source.y - 17, 26, 34);
+    ctx.fillRect(32, ringAMirrorTopPosition.y - 17, 26, 30);
+    ctx.fillRect(32, ringAMirrorBottomPosition.y - 15, 26, 26);
     ctx.strokeStyle = "#75817e";
-    ctx.strokeRect(32.5, source.y - 16.5, 25, 33);
+    ctx.strokeRect(32.5, ringAMirrorTopPosition.y - 16.5, 25, 29);
+    ctx.strokeRect(32.5, ringAMirrorBottomPosition.y - 14.5, 25, 25);
     ctx.fillStyle = "#121719";
-    ctx.fillRect(37, source.y - 10, 10, 20);
-    ctx.fillStyle = "#89eff2";
-    ctx.shadowColor = "#62e9f2";
-    ctx.shadowBlur = 10 + Math.sin(time * 5) * 3;
-    ctx.beginPath();
-    ctx.arc(source.x, source.y, 5, 0, Math.PI * 2);
-    ctx.fill();
+    ringStates.beams.forEach((beam) => {
+      ctx.fillRect(37, beam.source.y - 3, 10, 6);
+    });
     ctx.restore();
 
-    ctx.save();
-    ctx.translate(receiver.position.x, receiver.position.y);
-    ctx.fillStyle = receiver.active ? "#9de9a4" : receiver.beamDetected ? "#f0c46e" : "#343d3e";
-    ctx.shadowColor = receiver.active ? "#8ff0a3" : receiver.beamDetected ? "#f0c46e" : "#6f7b78";
-    ctx.shadowBlur = receiver.active ? 18 : receiver.beamDetected ? 10 : 3;
-    ctx.fillRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
-    ctx.strokeStyle = receiver.active ? "#e1ffe5" : "#9ba6a2";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
-    ctx.restore();
-    ctx.fillStyle = receiver.active ? "#baf4c2" : "#c0c6be";
-    ctx.textAlign = "center";
-    ctx.font = "700 8px monospace";
-    ctx.fillText(receiver.active ? "LIGHT ALIGNED" : "RECEIVER", receiver.position.x, receiver.position.y - 18);
+    ringStates.beams.forEach((beam) => {
+      ctx.save();
+      ctx.fillStyle = beam.color;
+      ctx.shadowColor = beam.color;
+      ctx.shadowBlur = 10 + Math.sin(time * 5 + beam.source.y) * 3;
+      ctx.beginPath();
+      ctx.arc(beam.source.x, beam.source.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ringStates.receivers.forEach((receiver) => {
+      ctx.save();
+      ctx.translate(receiver.position.x, receiver.position.y);
+      ctx.fillStyle = receiver.active
+        ? receiver.color
+        : receiver.beamDetected ? "#f0c46e" : "#343d3e";
+      ctx.shadowColor = receiver.active ? receiver.color : receiver.beamDetected ? "#f0c46e" : "#6f7b78";
+      ctx.shadowBlur = receiver.active ? 18 : receiver.beamDetected ? 10 : 3;
+      ctx.fillRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
+      ctx.strokeStyle = receiver.active ? "#ffffff" : "#9ba6a2";
+      ctx.lineWidth = receiver.active ? 2 : 1;
+      ctx.strokeRect(-receiver.size.width / 2, -receiver.size.height / 2, receiver.size.width, receiver.size.height);
+      ctx.restore();
+      ctx.fillStyle = receiver.active ? receiver.color : "#c0c6be";
+      ctx.textAlign = "center";
+      ctx.font = "700 8px monospace";
+      ctx.fillText(`${receiver.id.replace("receiver-", "").toUpperCase()} ${receiver.active ? "ALIGNED" : "RECEIVER"}`, receiver.position.x, receiver.position.y - 15);
+    });
   }
 
   function drawGear(gear, time) {
@@ -2478,10 +2625,11 @@
     const driver = getGearById("gear-a");
     const driven = getGearById("gear-b");
     const stepProgress = gearStates.driverSteps / gearStates.stepsToRelease;
+    const selectedMirror = getSelectedLevel2Mirror();
     ctx.fillStyle = "rgba(11,14,15,.86)";
-    ctx.fillRect(18, 18, 342, 91);
+    ctx.fillRect(18, 18, 366, 124);
     ctx.strokeStyle = "rgba(225,165,83,.68)";
-    ctx.strokeRect(18.5, 18.5, 341, 90);
+    ctx.strokeRect(18.5, 18.5, 365, 123);
     ctx.textAlign = "left";
     ctx.fillStyle = "#f0bf68";
     ctx.font = "700 10px monospace";
@@ -2493,7 +2641,7 @@
       gateReleased
         ? "OBJECTIVE / MECHANICAL LIGHT GATE RELEASED"
         : gearStates.mechanismUnlocked
-          ? "OBJECTIVE / AIM THE RINGS AT THE RECEIVER"
+          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND THREE COLOR RECEIVERS"
           : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
       30,
       56
@@ -2506,16 +2654,26 @@
     ctx.font = "8px monospace";
     const feedback = gearStates.feedbackUntil > gameState.elapsed
       ? gearStates.feedback
-      : ringStates.lightAligned ? "LIGHT ROUTE / RECEIVER LIT"
+      : ringStates.lightAligned ? "LIGHT ROUTE / ALL THREE RECEIVERS ALIGNED"
         : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
     ctx.fillText(feedback, 30, 93);
+    ringStates.beams.forEach((beam, index) => {
+      const x = 30 + index * 112;
+      ctx.fillStyle = beam.routeAligned ? beam.color : "#68716f";
+      ctx.beginPath();
+      ctx.arc(x + 4, 117, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = beam.routeAligned ? beam.color : "#aeb7b2";
+      ctx.font = "700 8px monospace";
+      ctx.fillText(`${beam.id.toUpperCase()} / ${beam.routeAligned ? "ALIGNED" : "PENDING"}`, x + 12, 120);
+    });
 
     const ringA = ringStates.rings[0];
     const ringB = ringStates.rings[1];
     ctx.fillStyle = "rgba(11,14,15,.84)";
-    ctx.fillRect(710, 74, 272, 108);
+    ctx.fillRect(710, 74, 272, 140);
     ctx.strokeStyle = gearStates.synchronized ? "rgba(120,174,157,.64)" : "rgba(240,110,87,.8)";
-    ctx.strokeRect(710.5, 74.5, 271, 107);
+    ctx.strokeRect(710.5, 74.5, 271, 139);
     ctx.fillStyle = "#e2d5bd";
     ctx.font = "700 8px monospace";
     ctx.fillText(`GEAR A ↻ ${Math.round(driver.speed)}°/s / RING A ${Math.round((ringA.rotation % 360 + 360) % 360)}°`, 724, 94);
@@ -2525,13 +2683,21 @@
     ctx.fillText(`RATIO ${driver.teeth}:${driven.teeth} / ${gearStates.synchronized ? "MESH OK" : "MESH ERROR"}`, 724, 130);
     ctx.fillText(`RING A / ${ringA.alignmentStatus}`, 724, 149);
     ctx.fillText(`RING B / ${ringB.alignmentStatus}`, 724, 165);
+    ctx.fillStyle = selectedMirror ? "#ffe39b" : "#aeb7b2";
+    ctx.fillText(
+      selectedMirror
+        ? `SELECTED / ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / ${Math.round((selectedMirror.rotation % 360 + 360) % 360)}°`
+        : "SELECT MIRROR / CLICK TO TUNE",
+      724,
+      187
+    );
   }
 
   function renderGame() {
     if (gameState.screen === "level2" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
-      drawLevel2Rings(ringStates.beam.animationTime);
+      drawLevel2Rings(ringStates.animationTime);
       drawLevel2LightBeam();
       drawLevel2Mechanism(gameState.elapsed);
       drawLevel2RingMirrors();
@@ -2786,10 +2952,18 @@
     }
   });
   canvas.addEventListener("click", (event) => {
-    if (gameState.screen !== "playing") return;
-    selectPuzzleObjectAt(getCanvasPoint(event));
+    const point = getCanvasPoint(event);
+    if (gameState.screen === "level2") {
+      selectLevel2MirrorAt(point);
+      return;
+    }
+    if (gameState.screen === "playing") selectPuzzleObjectAt(point);
   });
   canvas.addEventListener("mousemove", (event) => {
+    if (gameState.screen === "level2") {
+      canvas.style.cursor = getLevel2MirrorAt(getCanvasPoint(event)) ? "pointer" : "default";
+      return;
+    }
     if (gameState.screen !== "playing") {
       canvas.style.cursor = "default";
       return;
@@ -2803,7 +2977,7 @@
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
     if (key === "e" && !event.repeat) {
       const interacted = gameState.screen === "level2"
-        ? interactWithLevel2Gear()
+        ? interactWithLevel2Object()
         : interactWithNearbyObject();
       if (interacted) event.preventDefault();
     }

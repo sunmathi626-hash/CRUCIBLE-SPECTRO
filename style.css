@@ -264,7 +264,7 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
 .card-arrow { margin-top: auto; padding-top: 11px; color: #e4b265; font-size: 8px; letter-spacing: .05em; }
 .locked .card-arrow { color: #92958f; }
 
-.screen-playing { pointer-events: none; }
+.screen-playing, .screen-level2 { pointer-events: none; }
 .game-message {
   position: absolute;
   top: 25px;
