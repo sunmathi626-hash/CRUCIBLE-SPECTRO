@@ -33,9 +33,9 @@
     segments: []
   };
   const mirrorStates = [
-    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 135, size: { width: 34, height: 12 }, active: true },
-    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 135, size: { width: 34, height: 12 }, active: true },
-    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 45, size: { width: 34, height: 12 }, active: true }
+    { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 135, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 135, size: { width: 32, height: 12 }, active: true },
+    { id: "mirror-3", position: { x: 314, y: 292 }, rotation: 45, size: { width: 32, height: 12 }, active: true }
   ];
   const mirrorSystemState = { selectedMirrorId: null, interactionRange: 78 };
   let emitterInstructionElement = null;
@@ -199,7 +199,7 @@
     let remaining = lightBeamStates.length;
     let reflections = 0;
 
-    while (remaining > 0.1 && reflections <= mirrorStates.length * 2) {
+    while (remaining > 0.1 && reflections < mirrorStates.length * 2) {
       let nearestDistance = Math.min(remaining, getRayBoundaryDistance(origin, direction));
       let hitMirror = null;
       for (const solid of LEVEL_SOLIDS) {
@@ -285,12 +285,14 @@
 
   function getInteractionInstruction() {
     const nearbyMirror = getNearbyMirror();
-    if (nearbyMirror) return `E  Rotate ${nearbyMirror.id.replace("-", " ")} 45°`;
+    if (nearbyMirror) return `E Rotate ${nearbyMirror.id.replace("-", " ")} 45° · click to select`;
     if (isPlayerNearEmitter()) {
-      return lightBeamStates.active ? "E  Deactivate light emitter" : "E  Activate light emitter";
+      return lightBeamStates.active
+        ? "E Deactivate emitter · click a mirror"
+        : "E Activate emitter · click a mirror";
     }
     const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
-    if (selectedMirror) return `Selected ${selectedMirror.id.replace("-", " ")} · move closer`;
+    if (selectedMirror) return `Selected ${selectedMirror.id.replace("-", " ")} · move closer · click to select`;
     return "Click mirror to select · E to rotate nearby";
   }
 
@@ -673,45 +675,95 @@
 
   function drawLightBeam(time) {
     if (!lightBeamStates.active) return;
-    const beam = lightBeamStates;
-    const endX = Math.max(0, Math.min(WIDTH, beam.position.x + beam.direction.x * beam.length));
-    const endY = Math.max(0, Math.min(HEIGHT, beam.position.y + beam.direction.y * beam.length));
-    const pulse = 0.72 + (Math.sin(time * 8) + 1) * 0.12;
-    const gradient = ctx.createLinearGradient(beam.position.x, beam.position.y, endX, endY);
-    gradient.addColorStop(0, "rgba(255,255,224,.96)");
-    gradient.addColorStop(0.08, beam.color);
-    gradient.addColorStop(1, "rgba(255,163,72,.72)");
+    lightBeamStates.segments.forEach((segment, index) => {
+      const { start, end } = segment;
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length <= 0.1) return;
+      const pulse = 0.72 + (Math.sin(time * 8 + index * 0.8) + 1) * 0.12;
+      const gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+      gradient.addColorStop(0, "rgba(255,255,224,.96)");
+      gradient.addColorStop(0.08, lightBeamStates.color);
+      gradient.addColorStop(1, "rgba(255,163,72,.72)");
 
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(beam.position.x, beam.position.y);
-    ctx.lineTo(endX, endY);
-    ctx.globalAlpha = pulse * 0.42;
-    ctx.strokeStyle = beam.color;
-    ctx.lineWidth = 19;
-    ctx.shadowColor = beam.color;
-    ctx.shadowBlur = 24;
-    ctx.stroke();
-    ctx.globalAlpha = 0.78 + pulse * 0.2;
-    ctx.strokeStyle = gradient;
-    ctx.lineWidth = 5;
-    ctx.shadowBlur = 10;
-    ctx.stroke();
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.globalAlpha = pulse * 0.42;
+      ctx.strokeStyle = lightBeamStates.color;
+      ctx.lineWidth = 19;
+      ctx.shadowColor = lightBeamStates.color;
+      ctx.shadowBlur = 24;
+      ctx.stroke();
+      ctx.globalAlpha = 0.78 + pulse * 0.2;
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 5;
+      ctx.shadowBlur = 10;
+      ctx.stroke();
 
-    const glintProgress = (time * 0.72) % 1;
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = "#fff4c9";
-    ctx.beginPath();
-    ctx.arc(
-      beam.position.x + (endX - beam.position.x) * glintProgress,
-      beam.position.y + (endY - beam.position.y) * glintProgress,
-      3,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-    ctx.restore();
+      const glintProgress = (time * 0.72 + index * 0.31) % 1;
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = "#fff4c9";
+      ctx.beginPath();
+      ctx.arc(
+        start.x + (end.x - start.x) * glintProgress,
+        start.y + (end.y - start.y) * glintProgress,
+        3,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawMirrors(time) {
+    mirrorStates.forEach((mirror, index) => {
+      const selected = mirror.id === mirrorSystemState.selectedMirrorId;
+      const { width, height } = mirror.size;
+      ctx.save();
+      ctx.translate(mirror.position.x, mirror.position.y);
+      ctx.rotate(mirror.rotation * Math.PI / 180);
+      ctx.shadowColor = selected ? "#ffe39b" : "#71cbd0";
+      ctx.shadowBlur = selected ? 20 : 5;
+      ctx.fillStyle = "#171c1e";
+      ctx.fillRect(-width / 2, -height / 2, width, height);
+      ctx.strokeStyle = selected ? "#ffd789" : "#7c9698";
+      ctx.lineWidth = selected ? 3 : 2;
+      ctx.strokeRect(-width / 2, -height / 2, width, height);
+
+      const glass = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
+      glass.addColorStop(0, "#647e85");
+      glass.addColorStop(0.45, "#e0f6e8");
+      glass.addColorStop(0.58, "#a9e3e3");
+      glass.addColorStop(1, "#4c6a73");
+      ctx.fillStyle = glass;
+      ctx.fillRect(-width / 2 + 3, -height / 2 + 3, width - 6, height - 6);
+      ctx.fillStyle = `rgba(255,255,255,${0.46 + (Math.sin(time * 4 + index) + 1) * 0.12})`;
+      ctx.fillRect(-width / 2 + 5, -1, width - 10, 2);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#c18a48";
+      ctx.fillRect(-width / 2 - 2, -2, 3, 4);
+      ctx.fillRect(width / 2 - 1, -2, 3, 4);
+      ctx.restore();
+
+      if (selected) {
+        ctx.save();
+        ctx.translate(mirror.position.x, mirror.position.y);
+        ctx.rotate(mirror.rotation * Math.PI / 180);
+        ctx.strokeStyle = "rgba(255,215,137,.78)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(-width / 2 - 5, -height / 2 - 5, width + 10, height + 10);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = selected ? "#ffe2a1" : "#a9b5b3";
+      ctx.font = "700 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`M${index + 1}  ${mirror.rotation}°`, mirror.position.x, mirror.position.y - 16);
+    });
   }
 
   function drawExitDoor(x, y, time) {
@@ -866,6 +918,7 @@
   function renderGame() {
     drawBackgroundLayer(gameState.elapsed);
     drawLightBeam(lightBeamStates.animationTime);
+    drawMirrors(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -885,8 +938,9 @@
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
     lightBeamStates.animationTime += deltaSeconds;
+    lightBeamStates.segments = lightBeamStates.active ? traceLightBeam() : [];
     if (gameState.screen === "playing") {
-      PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds);
+      PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevelCollisionRects());
       lightBeamStates.playerDetected = isPlayerInLightBeam();
     } else {
       gameState.playerState.animationTime += deltaSeconds;
@@ -952,7 +1006,7 @@
       screenUi.insertAdjacentHTML("beforeend", `
         <div class="interaction-panel">
           <kbd>E</kbd>
-          <span class="emitter-instruction">Move closer to the emitter</span>
+          <span class="emitter-instruction">${getInteractionInstruction()}</span>
         </div>`);
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateInteractionPrompt();
@@ -983,11 +1037,20 @@
     const button = event.target.closest("[data-action]");
     if (button) handleAction(button.dataset.action);
   });
+  canvas.addEventListener("click", (event) => {
+    if (gameState.screen !== "playing") return;
+    const bounds = canvas.getBoundingClientRect();
+    const point = {
+      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
+      y: (event.clientY - bounds.top) * HEIGHT / bounds.height
+    };
+    selectMirrorAt(point);
+  });
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-    if (key === "e" && !event.repeat && toggleLightEmitter()) event.preventDefault();
+    if (key === "e" && !event.repeat && interactWithNearbyObject()) event.preventDefault();
     if (event.key === "Escape" && gameState.screen !== "menu") handleAction("menu");
   });
   window.addEventListener("keyup", (event) => {
