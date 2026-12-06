@@ -50,6 +50,13 @@
     { id: "water-lock", name: "WATER", position: { x: 280, y: 314 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#55a9ff", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null },
     { id: "earth-lock", name: "EARTH", position: { x: 314, y: 394 }, size: { width: 32, height: 32 }, orientation: "vertical", requiredColor: "#ffd447", active: false, beamDetected: false, correctBeamDetected: false, wrongBeamDetected: false, activatedAt: null }
   ];
+  const slagObstacleStates = [
+    { id: "slag-1", x: 416, y: 407, width: 44, height: 23, active: true },
+    { id: "slag-2", x: 560, y: 407, width: 36, height: 23, active: true },
+    { id: "slag-3", x: 760, y: 407, width: 42, height: 23, active: true }
+  ];
+  const slagSystemState = { nearbyObstacleId: null, resetNoticeUntil: 0 };
+  const SLAG_WARNING_DISTANCE = 46;
   let emitterInstructionElement = null;
 
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
@@ -72,6 +79,12 @@
       first.x + first.width > second.x &&
       first.y < second.y + second.height &&
       first.y + first.height > second.y;
+  }
+
+  function rectangleDistance(first, second) {
+    const dx = Math.max(second.x - (first.x + first.width), first.x - (second.x + second.width), 0);
+    const dy = Math.max(second.y - (first.y + first.height), first.y - (second.y + second.height), 0);
+    return Math.hypot(dx, dy);
   }
 
   function getMirrorBounds(mirror) {
@@ -102,9 +115,10 @@
   }
 
   function getEnvironmentSolids() {
-    return isExitUnlocked()
+    const levelSolids = isExitUnlocked()
       ? LEVEL_SOLIDS.filter((solid) => solid !== EXIT_DOOR_BOUNDS)
       : LEVEL_SOLIDS;
+    return levelSolids.concat(slagObstacleStates.filter((obstacle) => obstacle.active));
   }
 
   function isExitUnlocked() {
@@ -521,11 +535,32 @@
     );
   }
 
+  function showSlagResetMessage() {
+    if (slagSystemState.resetNoticeUntil > gameState.elapsed) return;
+    slagSystemState.resetNoticeUntil = gameState.elapsed + 1.4;
+  }
+
+  function updateSlagAwareness() {
+    const playerBounds = {
+      x: playerState.x,
+      y: playerState.y,
+      width: playerState.width,
+      height: playerState.height
+    };
+    const nearby = slagObstacleStates.map((obstacle) => ({
+      obstacle,
+      distance: rectangleDistance(playerBounds, obstacle)
+    })).filter((entry) => entry.obstacle.active && entry.distance <= SLAG_WARNING_DISTANCE);
+    nearby.sort((first, second) => first.distance - second.distance);
+    slagSystemState.nearbyObstacleId = nearby.length ? nearby[0].obstacle.id : null;
+  }
+
   function movePlayerAxis(player, amount, axis, solids) {
     if (amount === 0) return;
     player[axis] += amount;
     for (const solid of solids) {
       if (!rectanglesOverlap(player, solid)) continue;
+      if (slagObstacleStates.includes(solid)) showSlagResetMessage();
       if (axis === "x") {
         player.x = amount > 0 ? solid.x - player.width : solid.x + solid.width;
         player.velocityX = 0;
@@ -1061,6 +1096,76 @@
     });
   }
 
+  function drawSlagObstacles(time) {
+    slagObstacleStates.forEach((obstacle, index) => {
+      if (!obstacle.active) return;
+      const { x, y, width, height } = obstacle;
+      const pulse = (Math.sin(time * 4 + index * 1.8) + 1) / 2;
+
+      ctx.save();
+      ctx.shadowColor = "#ff7135";
+      ctx.shadowBlur = 7 + pulse * 8;
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y + height);
+      ctx.lineTo(x + 1, y + height * 0.53);
+      ctx.lineTo(x + width * 0.12, y + height * 0.18);
+      ctx.lineTo(x + width * 0.31, y + height * 0.04);
+      ctx.lineTo(x + width * 0.47, y + height * 0.23);
+      ctx.lineTo(x + width * 0.67, y + 1);
+      ctx.lineTo(x + width * 0.84, y + height * 0.17);
+      ctx.lineTo(x + width - 1, y + height * 0.43);
+      ctx.lineTo(x + width - 1, y + height);
+      ctx.closePath();
+      ctx.fillStyle = "#222523";
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,119,51,${0.68 + pulse * 0.3})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#4a4b45";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + width * 0.23, y + height * 0.3);
+      ctx.lineTo(x + width * 0.37, y + height * 0.53);
+      ctx.lineTo(x + width * 0.29, y + height * 0.8);
+      ctx.moveTo(x + width * 0.68, y + height * 0.24);
+      ctx.lineTo(x + width * 0.57, y + height * 0.49);
+      ctx.lineTo(x + width * 0.72, y + height * 0.76);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,151,63,${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + width * 0.47, y + height * 0.23);
+      ctx.lineTo(x + width * 0.52, y + height * 0.46);
+      ctx.lineTo(x + width * 0.45, y + height * 0.68);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  function drawSlagFeedback() {
+    const resetVisible = gameState.elapsed < slagSystemState.resetNoticeUntil;
+    const warningVisible = slagSystemState.nearbyObstacleId !== null;
+    if (!resetVisible && !warningVisible) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(12,15,16,.92)";
+    ctx.fillRect(337, 18, 326, 34);
+    ctx.strokeStyle = resetVisible ? "#ff725b" : "#e5aa54";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(337.5, 18.5, 325, 33);
+    ctx.fillStyle = resetVisible ? "#ff9b80" : "#f2c16d";
+    ctx.font = "700 9px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      resetVisible ? "SLAG CONTACT / MOVEMENT RESET" : "CAUTION / COOLING SLAG NEARBY",
+      WIDTH / 2,
+      39
+    );
+    ctx.restore();
+  }
+
   function drawMirrors(time) {
     mirrorStates.forEach((mirror, index) => {
       const selected = mirror.id === mirrorSystemState.selectedMirrorId;
@@ -1312,6 +1417,7 @@
       55
     );
     drawSelectedFilterInfo();
+    drawSlagFeedback();
   }
 
   function drawSelectedFilterInfo() {
@@ -1345,6 +1451,7 @@
     drawMirrors(gameState.elapsed);
     drawFilters(gameState.elapsed);
     drawSecurityLocks(gameState.elapsed);
+    drawSlagObstacles(gameState.elapsed);
     if (gameState.screen === "menu") {
       drawSceneTitle("FOUNDRY SMELTING HALLS", "A TALE OF IRON, FIRE & SECOND CHANCES");
       PlayerSystem.draw(ctx, gameState.playerState);
@@ -1371,9 +1478,11 @@
     updateSecurityLocks();
     if (gameState.screen === "playing") {
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevelCollisionRects());
+      updateSlagAwareness();
       lightBeamStates.playerDetected = isPlayerInLightBeam();
     } else {
       gameState.playerState.animationTime += deltaSeconds;
+      slagSystemState.nearbyObstacleId = null;
       lightBeamStates.playerDetected = false;
     }
     updateInteractionPrompt();
