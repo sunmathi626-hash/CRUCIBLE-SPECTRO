@@ -1372,7 +1372,12 @@
     const wrongLock = securityLockStates.find((lock) => lock.wrongBeamDetected && !lock.active);
     const alignedLock = securityLockStates.find((lock) => lock.correctBeamDetected);
     if (wrongLock) return { text: `WRONG COLOR / ${wrongLock.name}`, color: "#ff7468" };
-    if (isExitUnlocked()) return { text: "ALL LOCKS / EXIT OPEN", color: "#a5df9a" };
+    if (isExitUnlocked()) {
+      return {
+        text: isExitOpen() ? "ALL LOCKS / EXIT OPEN" : "ALL LOCKS / DOOR OPENING",
+        color: "#a5df9a"
+      };
+    }
     if (alignedLock) return { text: `LOCK ALIGNED / ${alignedLock.name}`, color: alignedLock.requiredColor };
     if (lightBeamStates.playerDetected) return { text: "BEAM / PLAYER CONTACT", color: "#ffe5a0" };
     if (lightBeamStates.active) return { text: "ALIGN BEAM / LOCKS", color: "#c7c7bd" };
@@ -1390,11 +1395,13 @@
     ctx.fillText("LEVEL 1 / LIGHT ALIGNMENT CHAMBER", 30, 38);
 
     const activeLocks = securityLockStates.filter((lock) => lock.active).length;
-    const complete = isExitUnlocked();
-    ctx.fillStyle = complete ? "#a5df9a" : "#d6d3c9";
+    const locksAligned = isExitUnlocked();
+    ctx.fillStyle = locksAligned ? "#a5df9a" : "#d6d3c9";
     ctx.font = "700 8px monospace";
     ctx.fillText(
-      complete ? "OBJECTIVE COMPLETE / REACH THE EXIT" : `OBJECTIVE / ALIGN ELEMENTAL LOCKS ${activeLocks}/3`,
+      locksAligned
+        ? isExitOpen() ? "OBJECTIVE / ENTER THE OPEN EXIT" : "OBJECTIVE / EXIT DOOR OPENING"
+        : `OBJECTIVE / ALIGN ELEMENTAL LOCKS ${activeLocks}/3`,
       30,
       55
     );
@@ -1494,6 +1501,9 @@
     } else if (gameState.screen === "levels") {
       drawSceneTitle("SELECT A SECTOR", "The foundry opens one hall at a time");
       PlayerSystem.draw(ctx, gameState.playerState);
+    } else if (gameState.screen === "level2") {
+      drawSceneTitle("THE CASTING PIT", "LEVEL 2 UNLOCKED / PLAYABLE CONTENT COMING SOON");
+      PlayerSystem.draw(ctx, gameState.playerState);
     } else {
       PlayerSystem.draw(ctx, gameState.playerState);
     }
@@ -1535,7 +1545,7 @@
           <div class="menu-actions">
             <button class="ui-button primary" data-action="start">Start Game <span>→</span></button>
             <button class="ui-button" data-action="instructions">Instructions <span>＋</span></button>
-            <button class="ui-button" data-action="levels">Level Selection <span>01 / 02</span></button>
+            <button class="ui-button" data-action="levels">Level Selection <span>${level2Unlocked ? "02 / 02" : "01 / 02"}</span></button>
           </div>
           <div class="menu-foot"><span>▲</span> A NEW SHIFT AWAITS <span>▲</span></div>
         </div>`;
@@ -1555,6 +1565,15 @@
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
     } else if (gameState.screen === "levels") {
+      const level2Card = level2Unlocked
+        ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Casting Pit">
+            <span class="level-number">02</span><span class="level-status">● UNLOCKED</span>
+            <strong>The Casting Pit</strong><small>Unlocked. Playable chamber coming soon.</small><span class="card-arrow">OPEN SECTOR →</span>
+          </button>`
+        : `<div class="level-card locked" aria-label="Level 2 locked">
+            <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
+            <strong>The Casting Pit</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">LOCKED</span>
+          </div>`;
       screenUi.innerHTML = `
         <section class="level-panel">
           <p class="panel-kicker">CHOOSE YOUR NEXT SHIFT</p>
@@ -1563,12 +1582,34 @@
               <span class="level-number">01</span><span class="level-status">● UNLOCKED</span>
               <strong>The Light Alignment Chamber</strong><small>Align the beam to open the exit.</small><span class="card-arrow">ENTER HALL →</span>
             </button>
-            <div class="level-card locked" aria-label="Level 2 locked">
-              <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
-              <strong>The Casting Pit</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">COMING SOON</span>
-            </div>
+            ${level2Card}
           </div>
           <button class="ui-button compact" data-action="back">Back to Menu <span>↩</span></button>
+        </section>`;
+    } else if (gameState.screen === "complete") {
+      screenUi.innerHTML = `
+        <section class="completion-panel">
+          <div class="completion-seal" aria-hidden="true">✓</div>
+          <p class="panel-kicker">SHIFT COMPLETE / LEVEL 1</p>
+          <h2>The Light Alignment Chamber</h2>
+          <p class="completion-copy">All three elemental locks are aligned, and you made it through the exit. Level 2 is now unlocked.</p>
+          <div class="completion-actions">
+            <button class="ui-button primary" data-action="continue-level2">Continue to Level 2 <span>→</span></button>
+            <button class="ui-button" data-action="replay-level1">Replay Level 1 <span>↻</span></button>
+            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
+          </div>
+        </section>`;
+    } else if (gameState.screen === "level2") {
+      screenUi.innerHTML = `
+        <section class="level2-panel">
+          <p class="panel-kicker">LEVEL 2 / THE CASTING PIT / UNLOCKED</p>
+          <h2>Your next shift awaits.</h2>
+          <p>Level 2 is unlocked and saved. Its playable chamber will arrive in a future phase.</p>
+          <div class="completion-actions">
+            <button class="ui-button primary" data-action="levels">Level Selection <span>↗</span></button>
+            <button class="ui-button" data-action="replay-level1">Replay Level 1 <span>↻</span></button>
+            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
+          </div>
         </section>`;
     } else if (gameState.screen === "paused") {
       screenUi.innerHTML = `
@@ -1605,21 +1646,29 @@
     }
   }
 
+  function startLevel1() {
+    gameState.screen = "playing";
+    Object.assign(playerState, createPlayerState());
+    gameState.keys.clear();
+    resetLightPuzzle();
+    exitDoorState.openedAt = null;
+    slagSystemState.nearbyObstacleId = null;
+    slagSystemState.resetNoticeUntil = 0;
+    slagSystemState.collidingObstacleIds.clear();
+  }
+
   function handleAction(action) {
-    if (action === "start" || action === "restart") {
-      gameState.screen = "playing";
-      Object.assign(playerState, createPlayerState());
-      gameState.keys.clear();
-      resetLightPuzzle();
-      slagSystemState.nearbyObstacleId = null;
-      slagSystemState.resetNoticeUntil = 0;
-      slagSystemState.collidingObstacleIds.clear();
+    if (action === "start" || action === "restart" || action === "replay-level1") {
+      startLevel1();
     } else if (action === "pause" && gameState.screen === "playing") {
       gameState.screen = "paused";
       gameState.keys.clear();
     } else if (action === "resume" && gameState.screen === "paused") {
       gameState.screen = "playing";
       gameState.keys.clear();
+    } else if (action === "continue-level2" || action === "level2") {
+      if (!level2Unlocked) return;
+      gameState.screen = "level2";
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
