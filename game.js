@@ -170,7 +170,7 @@
   const ringBMirrorBottomLocalRotation = ringMirrorSurfaceAngleBottom - RING_B_ALIGNMENT_ROTATION;
   const ringStates = {
     lightAligned: false,
-    alignmentStatus: "ROUTE ALL THREE COLORS",
+    alignmentStatus: "ROUTE ALL FOUR COLORS",
     selectedMirrorId: null,
     interactionRange: 76,
     animationTime: 0,
@@ -219,6 +219,21 @@
         receiverHit: false,
         routeAligned: false,
         status: "WAITING"
+      },
+      {
+        id: "green",
+        color: "#55df91",
+        source: { x: 56, y: ringAMirrorBottomPosition.y - 2.5 },
+        direction: { x: 1, y: 0 },
+        length: 900,
+        active: true,
+        receiverId: "receiver-green",
+        requiredMirrorIds: ["ring-a-mirror-bottom", "ring-b-mirror-bottom"],
+        segments: [],
+        hitMirrorIds: [],
+        receiverHit: false,
+        routeAligned: false,
+        status: "WAITING"
       }
     ],
     receivers: [
@@ -242,6 +257,14 @@
         id: "receiver-yellow",
         color: "#ffd45b",
         position: { x: 730, y: ringBMirrorBottomPosition.y + 1.5 },
+        size: { width: 14, height: 14 },
+        beamDetected: false,
+        active: false
+      },
+      {
+        id: "receiver-green",
+        color: "#55df91",
+        position: { x: 790, y: ringBMirrorBottomPosition.y - 2.5 },
         size: { width: 14, height: 14 },
         beamDetected: false,
         active: false
@@ -383,6 +406,30 @@
       beamBounds: {
         x: ringStates.receivers[2].position.x - 7,
         y: ringStates.receivers[2].position.y - 1.6,
+        width: 14,
+        height: 3.2
+      },
+      active: false,
+      beamDetected: false,
+      correctBeamDetected: false,
+      wrongColorDetected: false,
+      wrongColorName: "",
+      wrongColorUntil: 0,
+      progress: 0,
+      activatedAt: null
+    },
+    {
+      id: "level2-air-lock",
+      name: "AIR LOCK",
+      element: "AIR",
+      symbol: "A",
+      requiredColor: "#55df91",
+      receiverId: "receiver-green",
+      position: { ...ringStates.receivers[3].position },
+      size: { width: 32, height: 32 },
+      beamBounds: {
+        x: ringStates.receivers[3].position.x - 7,
+        y: ringStates.receivers[3].position.y - 1.6,
         width: 14,
         height: 3.2
       },
@@ -551,7 +598,7 @@
     driven.speed = 0;
     driven.active = false;
     ringStates.lightAligned = false;
-    ringStates.alignmentStatus = "ROUTE ALL THREE COLORS";
+    ringStates.alignmentStatus = "ROUTE ALL FOUR COLORS";
     ringStates.selectedMirrorId = null;
     ringStates.animationTime = 0;
     ringStates.beams.forEach((beam) => {
@@ -1040,7 +1087,7 @@
       }
       return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / CLICK EMPTY TO DESELECT`;
     }
-    if (gearStates.gateReleasedAt !== null) return "THREE ELEMENTAL LOCKS OPEN / EXIT GATE RELEASED";
+    if (gearStates.gateReleasedAt !== null) return "FOUR ELEMENTAL LOCKS OPEN / EXIT GATE RELEASED";
     if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
@@ -1324,16 +1371,16 @@
       ? "ALL CHANNELS REFLECTED"
       : `${ringStates.beams.filter((beam) =>
         beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[0])
-      ).length}/3 CHANNELS`;
+      ).length}/${ringStates.beams.length} CHANNELS`;
     ringStates.rings[1].alignmentStatus = ringBAligned
       ? "ALL CHANNELS REFLECTED"
       : `${ringStates.beams.filter((beam) =>
         beam.hitMirrorIds && beam.hitMirrorIds.includes(beam.requiredMirrorIds[1])
-      ).length}/3 CHANNELS`;
+      ).length}/${ringStates.beams.length} CHANNELS`;
     ringStates.lightAligned = alignedBeams === ringStates.beams.length;
     ringStates.alignmentStatus = ringStates.lightAligned
-      ? "RED / BLUE / YELLOW RECEIVERS ALIGNED"
-      : `${alignedBeams}/3 COLOR PATHS ALIGNED`;
+      ? "ALL FOUR COLOR RECEIVERS ALIGNED"
+      : `${alignedBeams}/${ringStates.beams.length} COLOR PATHS ALIGNED`;
   }
 
   function areLevel2RingsSettled() {
@@ -1415,7 +1462,7 @@
     if (gearStates.mechanismUnlocked && areLevel2LocksActivated() && ringsSettled &&
         gearStates.gateReleasedAt === null) {
       gearStates.gateReleasedAt = gameState.elapsed;
-      setGearFeedback("ALL THREE ELEMENTAL LOCKS OPEN / GATE RELEASED", 4);
+      setGearFeedback("ALL FOUR ELEMENTAL LOCKS OPEN / GATE RELEASED", 4);
       playSound("door");
     }
   }
@@ -2538,9 +2585,9 @@
         ctx.lineCap = "round";
         ctx.globalAlpha = 0.38 + pulse * 0.24;
         ctx.strokeStyle = segment.color;
-        ctx.lineWidth = 10 + pulse * 3;
+        ctx.lineWidth = 5 + pulse * 1.5;
         ctx.shadowColor = segment.color;
-        ctx.shadowBlur = 18 + pulse * 8;
+        ctx.shadowBlur = 9 + pulse * 4;
         ctx.beginPath();
         ctx.moveTo(segment.start.x, segment.start.y);
         ctx.lineTo(segment.end.x, segment.end.y);
@@ -2615,7 +2662,7 @@
       ctx.shadowColor = beam.color;
       ctx.shadowBlur = 10 + Math.sin(time * 5 + beam.source.y) * 3;
       ctx.beginPath();
-      ctx.arc(beam.source.x, beam.source.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(beam.source.x, beam.source.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     });
@@ -2842,9 +2889,9 @@
     ctx.font = "700 8px monospace";
     ctx.fillText(
       gateReleased
-        ? "OBJECTIVE / THREE ELEMENTAL LOCKS OPEN / EXIT RELEASED"
+        ? "OBJECTIVE / FOUR ELEMENTAL LOCKS OPEN / EXIT RELEASED"
         : gearStates.mechanismUnlocked
-          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND CHARGE THREE LOCKS"
+          ? "OBJECTIVE / ALIGN FOUR MIRRORS AND CHARGE FOUR LOCKS"
           : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
       30,
       56
@@ -2857,11 +2904,11 @@
     ctx.font = "8px monospace";
     const feedback = gearStates.feedbackUntil > gameState.elapsed
       ? gearStates.feedback
-      : ringStates.lightAligned ? "LIGHT ROUTE / ALL THREE RECEIVERS ALIGNED"
+      : ringStates.lightAligned ? "LIGHT ROUTE / ALL FOUR RECEIVERS ALIGNED"
         : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
     ctx.fillText(feedback, 30, 93);
     ringStates.beams.forEach((beam, index) => {
-      const x = 30 + index * 112;
+      const x = 30 + index * 82;
       ctx.fillStyle = beam.routeAligned ? beam.color : "#68716f";
       ctx.beginPath();
       ctx.arc(x + 4, 117, 3.5, 0, Math.PI * 2);
@@ -2871,7 +2918,7 @@
       ctx.fillText(`${beam.id.toUpperCase()} / ${beam.routeAligned ? "ALIGNED" : "PENDING"}`, x + 12, 120);
     });
     level2ElementalLockStates.forEach((lock, index) => {
-      const x = 30 + index * 112;
+      const x = 30 + index * 82;
       const wrongFlash = !lock.active && lock.wrongColorUntil > gameState.elapsed;
       const status = lock.active
         ? "OPEN"
@@ -2882,9 +2929,9 @@
       ctx.font = "700 8px monospace";
       ctx.fillText(`${lock.element} / ${status}`, x, 143);
       ctx.fillStyle = "#394142";
-      ctx.fillRect(x, 151, 88, 4);
+      ctx.fillRect(x, 151, 72, 4);
       ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff554f" : lock.requiredColor;
-      ctx.fillRect(x, 151, 88 * lock.progress, 4);
+      ctx.fillRect(x, 151, 72 * lock.progress, 4);
     });
 
     const ringA = ringStates.rings[0];
@@ -2917,11 +2964,11 @@
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
       drawLevel2Rings(ringStates.animationTime);
+      drawLevel2ElementalLocks(gameState.elapsed);
       drawLevel2LightBeam();
       drawLevel2Mechanism(gameState.elapsed);
       drawLevel2RingMirrors();
       drawLevel2Optics(gameState.elapsed);
-      drawLevel2ElementalLocks(gameState.elapsed);
       PlayerSystem.draw(ctx, gameState.playerState);
       drawLevel2Hud();
       return;
