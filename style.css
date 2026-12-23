@@ -424,6 +424,42 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
 .level2-help-panel .instruction-list { margin: 12px 0; }
 .level2-help-panel .ui-button { margin: 0 auto; }
 
+.touch-controls { display: none; }
+
+.touch-directions {
+  display: grid;
+  grid-template-columns: repeat(3, 38px);
+  grid-template-rows: repeat(2, 34px);
+  gap: 3px;
+}
+.touch-directions button, .touch-use {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(238, 180, 94, .72);
+  border-radius: 6px;
+  background: rgba(18, 21, 22, .9);
+  color: #fff0cf;
+  font: 700 17px "Segoe UI", Arial, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touch-directions button:first-child { grid-column: 2; }
+.touch-directions button:nth-child(2) { grid-column: 1; grid-row: 2; }
+.touch-directions button:nth-child(3) { grid-column: 2; grid-row: 2; }
+.touch-directions button:nth-child(4) { grid-column: 3; grid-row: 2; }
+.touch-directions button:active, .touch-use:active { background: #75482c; }
+.touch-directions button:focus-visible, .touch-use:focus-visible {
+  outline: 2px solid #ffe0a2;
+  outline-offset: 2px;
+}
+.touch-use {
+  width: 58px;
+  height: 40px;
+  color: #ffe0a2;
+  font-size: 11px;
+}
+
 @media (max-width: 600px) {
   .game-shell { width: calc(100vw - 18px); margin: 12px auto; }
   .game-frame { border-width: 1px; box-shadow: 0 12px 35px rgba(0, 0, 0, .5); }
@@ -452,6 +488,20 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .movement-divider + .movement-keys kbd { min-width: 15px; }
   .interaction-panel { bottom: 62px; left: 7px; gap: 6px; padding: 5px 7px; font-size: 7px; }
   .interaction-panel kbd { min-width: 17px; height: 17px; }
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 700px) {
+  .touch-controls {
+    position: absolute;
+    right: 7px;
+    bottom: 7px;
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    pointer-events: auto;
+  }
+  .interaction-panel { right: 150px; bottom: 8px; }
+  .movement-panel { display: none; }
 }
 
 @media (max-height: 450px) and (min-width: 601px) {

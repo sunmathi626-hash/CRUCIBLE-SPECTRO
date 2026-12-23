@@ -570,6 +570,19 @@
     </button>`;
   }
 
+  function getTouchControlsMarkup() {
+    return `
+      <div class="touch-controls" aria-label="Touch controls">
+        <button class="touch-use" data-action="interact" aria-label="Use nearby object">USE</button>
+        <div class="touch-directions" aria-label="Move">
+          <button data-move="w" aria-label="Move up">↑</button>
+          <button data-move="a" aria-label="Move left">←</button>
+          <button data-move="s" aria-label="Move down">↓</button>
+          <button data-move="d" aria-label="Move right">→</button>
+        </div>
+      </div>`;
+  }
+
   function createPlayerState(x = 50, y = PLAY_AREA.floor - 48) {
     return {
       x,
@@ -1112,28 +1125,28 @@
     const nearbyFilter = getNearbyFilterEntry();
     const emitterDistance = getEmitterDistance();
     if (nearbyFilter && nearbyFilter.filter.id === filterSystemState.selectedFilterId) {
-      return `E ${nearbyFilter.filter.active ? "Disable" : "Enable"} ${nearbyFilter.filter.name} · click for info`;
+      return `Press E / Space or tap USE to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
     }
     if (nearbyMirror && nearbyMirror.mirror.id === mirrorSystemState.selectedMirrorId) {
-      return `E Rotate ${nearbyMirror.mirror.id.replace("-", " ")} 45° · click to select`;
+      return `Press E / Space or tap USE to turn the selected mirror`;
     }
     const emitterIsNearest = emitterDistance <= LIGHT_EMITTER.interactionRange &&
       emitterDistance <= (nearbyMirror ? nearbyMirror.distance : Infinity) &&
       emitterDistance <= (nearbyFilter ? nearbyFilter.distance : Infinity);
     if (emitterIsNearest) {
       return lightBeamStates.active
-        ? "E Deactivate emitter · click a filter or mirror"
-        : "E Activate emitter · click a filter or mirror";
+        ? "Press E / Space or tap USE to turn off the light"
+        : "Press E / Space or tap USE to turn on the light";
     }
     if (nearbyFilter && (!nearbyMirror || nearbyFilter.distance <= nearbyMirror.distance)) {
-      return `E ${nearbyFilter.filter.active ? "Disable" : "Enable"} ${nearbyFilter.filter.name} · click for info`;
+      return `Press E / Space or tap USE to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
     }
-    if (nearbyMirror) return `E Rotate ${nearbyMirror.mirror.id.replace("-", " ")} 45° · click to select`;
+    if (nearbyMirror) return `Press E / Space or tap USE to turn the selected mirror`;
     const selectedFilter = filterStates.find((filter) => filter.id === filterSystemState.selectedFilterId);
-    if (selectedFilter) return `Selected ${selectedFilter.name} · approach to toggle`;
+    if (selectedFilter) return `Selected ${selectedFilter.name} · walk closer, then tap USE`;
     const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
-    if (selectedMirror) return `Selected ${selectedMirror.id.replace("-", " ")} · move closer · click to select`;
-    return "Click a filter or mirror to select";
+    if (selectedMirror) return `Selected mirror · walk closer, then tap USE`;
+    return "Tap a colored filter or mirror to choose it";
   }
 
   function updateInteractionPrompt() {
@@ -1175,25 +1188,25 @@
         Collision.rotatedRectangleBounds(selectedMirror.position, selectedMirror.size, selectedMirror.rotation)
       );
       if (mirrorDistance > ringStates.interactionRange) {
-        return `SELECTED ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / MOVE CLOSER / CLICK EMPTY TO DESELECT`;
+        return "Walk closer to the chosen mirror";
       }
       const ring = ringStates.rings.find((item) => item.id === selectedMirror.ringId);
-      if (ring && Math.abs(ring.speed) > 0.01) return "WAIT FOR THE RING TO STOP / THEN E ROTATES MIRROR +45°";
+      if (ring && Math.abs(ring.speed) > 0.01) return "Wait for the ring to stop moving";
       if (Math.abs(selectedMirror.targetLocalRotation - selectedMirror.localRotation) > 0.01) {
-        return "MIRROR ROTATING / WAIT FOR ALIGNMENT";
+        return "Wait for the mirror to stop turning";
       }
-      return `E ROTATE ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} +45° / CLICK EMPTY TO DESELECT`;
+      return "Tap USE (or press E / Space) to turn this mirror";
     }
     if (gearStates.gateReleasedAt !== null) return "EXIT GATE RELEASED / MOVE THROUGH TO THE RIGHT";
-    if (!isPlayerNearDrivingGear()) return "CLICK A MIRROR TO SELECT / APPROACH GEAR A TO DRIVE";
+    if (!isPlayerNearDrivingGear()) return "Walk to Gear A, or tap a mirror to choose it";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
-      return "GEAR TRAIN MOVING / WAIT BEFORE THE NEXT TURN";
+      return "Gears are moving. Wait for them to stop";
     }
-    if (gearStates.mechanismUnlocked) return "E TURN GEAR A / CLICK A MIRROR TO SELECT AND TUNE";
+    if (gearStates.mechanismUnlocked) return "Tap USE (or press E / Space) to turn Gear A";
     return gearStates.driverSteps === 0
-      ? "E ENGAGE GEAR A / CLICK A MIRROR TO SELECT"
-      : `E TURN GEAR A / ${gearStates.stepsToRelease - gearStates.driverSteps} STEPS LEFT`;
+      ? "Walk to Gear A, then tap USE (or press E / Space)"
+      : `Tap USE to turn Gear A · ${gearStates.stepsToRelease - gearStates.driverSteps} turns left`;
   }
 
   function updateLevel2InteractionPrompt() {
@@ -3305,7 +3318,7 @@
       screenUi.innerHTML = `
         <div class="menu-panel">
           <div class="eyebrow"><span></span> PHASE 01 &nbsp;·&nbsp; THE FIRST SHIFT <span></span></div>
-          <p class="menu-copy">Deep beneath the old city, the furnaces still burn.</p>
+          <p class="menu-copy">Explore the foundry, guide the colorful lights, and find your way out.</p>
           <div class="menu-actions">
             <button class="ui-button primary" data-action="start">Start Game <span>→</span></button>
             <button class="ui-button" data-action="instructions">Instructions <span>＋</span></button>
@@ -3319,13 +3332,13 @@
           <p class="panel-kicker">LEVEL 1 / LIGHT ALIGNMENT CHAMBER</p>
           <h2>Route the light.</h2>
           <div class="instruction-list">
-            <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>WASD or arrow keys.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>MIRRORS</strong><span>Click to select; approach and press E to rotate 45°.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">◈</span><p><strong>FILTERS</strong><span>Click to select; approach and press E to toggle color.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>EMITTER</strong><span>Press E near the left lamp to switch the beam on or off.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>LOCKS</strong><span>Send red to Fire, blue to Water, yellow to Earth.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use the arrow keys or WASD. On a phone or tablet, use the arrows on the screen.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>TURN MIRRORS</strong><span>Tap or click a mirror to choose it. Walk close, then press E or Space, or tap USE.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">◈</span><p><strong>CHANGE COLORS</strong><span>Choose a colored filter, walk close, then press E or Space, or tap USE.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>TURN ON THE LIGHT</strong><span>Go to the lamp on the left and press E or Space, or tap USE.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>OPEN THE DOOR</strong><span>Send red light to Fire, blue to Water, and yellow to Earth. Then walk to the exit.</span></p></div>
           </div>
-          <p class="small-note">Align all three locks to open the exit. Glowing slag is solid; heed its warning.</p>
+          <p class="small-note">Glowing hot spots are obstacles. Take your time, and use Pause whenever you need a break.</p>
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
     } else if (gameState.screen === "levels") {
@@ -3383,6 +3396,7 @@
           <kbd>E</kbd>
           <span class="emitter-instruction">${getLevel2InteractionInstruction()}</span>
         </div>`);
+      screenUi.insertAdjacentHTML("beforeend", getTouchControlsMarkup());
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateLevel2InteractionPrompt();
       if (gameState.level2HelpOpen) {
@@ -3392,13 +3406,13 @@
               <p class="panel-kicker">LEVEL 2 / FIELD GUIDE</p>
               <h2 id="level2-help-title">The Mechanical Smelting Core</h2>
               <div class="instruction-list">
-                <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use WASD or the arrow keys.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">⚙</span><p><strong>DRIVE THE GEARS</strong><span>Stand near Gear A and press E. Gear A moves Ring A; Gear B counter-turns and moves Ring B. Wait for each turn to finish.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>ADJUST MIRRORS</strong><span>Click a mirror to select it, move close, then press E to rotate it 45°. The rings carry their mirrors as they turn.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>ROUTE THE BEAMS</strong><span>Guide red to Fire, blue to Water, yellow to Earth, and green to Air. Follow the colored beam and alignment indicators.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>OPEN THE EXIT</strong><span>Keep each matching beam on its lock until all four show OPEN, then move right through the gate.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use the arrow keys or WASD. On a phone or tablet, use the arrows on the screen.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">⚙</span><p><strong>TURN THE GEARS</strong><span>Walk to Gear A and press E or Space, or tap USE. Each turn moves both rings. Wait for them to stop.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>TURN MIRRORS</strong><span>Tap or click a mirror to choose it. Walk close, then press E or Space, or tap USE.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>GUIDE THE LIGHT</strong><span>Send red to Fire, blue to Water, yellow to Earth, and green to Air.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>FIND THE EXIT</strong><span>When all four locks say OPEN, walk right through the gate.</span></p></div>
               </div>
-              <p class="small-note">Tip: Select another mirror by clicking it. Click an empty spot to clear your selection.</p>
+              <p class="small-note">Take your time. The hint at the bottom of the screen tells you what you can do next.</p>
               <button class="ui-button primary compact" data-action="close-level2-help">Back to game <span>↩</span></button>
             </section>
           </div>`);
@@ -3446,6 +3460,7 @@
           <kbd>E</kbd>
           <span class="emitter-instruction">${getInteractionInstruction()}</span>
         </div>`);
+      screenUi.insertAdjacentHTML("beforeend", getTouchControlsMarkup());
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateInteractionPrompt();
     }
@@ -3480,6 +3495,11 @@
     if (action === "toggle-mute") {
       soundSystemState.muted = !soundSystemState.muted;
       renderOverlay();
+      return;
+    }
+    if (action === "interact") {
+      if (gameState.screen === "level2") interactWithLevel2Object();
+      else if (gameState.screen === "playing") interactWithNearbyObject();
       return;
     }
     if (action === "start" || action === "restart" || action === "replay-level1") {
@@ -3525,10 +3545,24 @@
   screenUi.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     if (button) {
-      if (button.dataset.action !== "toggle-mute") playSound("ui");
+      if (button.dataset.action !== "toggle-mute" && button.dataset.action !== "interact") playSound("ui");
       handleAction(button.dataset.action);
     }
   });
+  screenUi.addEventListener("pointerdown", (event) => {
+    const button = event.target.closest("[data-move]");
+    if (!button || (gameState.screen !== "playing" && gameState.screen !== "level2")) return;
+    event.preventDefault();
+    gameState.keys.add(button.dataset.move);
+    button.setPointerCapture(event.pointerId);
+  });
+  function releaseTouchDirection(event) {
+    const button = event.target.closest("[data-move]");
+    if (button) gameState.keys.delete(button.dataset.move);
+  }
+  screenUi.addEventListener("pointerup", releaseTouchDirection);
+  screenUi.addEventListener("pointercancel", releaseTouchDirection);
+  screenUi.addEventListener("lostpointercapture", releaseTouchDirection);
   canvas.addEventListener("click", (event) => {
     const point = getCanvasPoint(event);
     if (gameState.screen === "level2") {
@@ -3557,7 +3591,8 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.add(key);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-    if (key === "e" && !event.repeat) {
+    if ((key === "e" || event.key === " ") && !event.repeat &&
+        (gameState.screen === "playing" || gameState.screen === "level2")) {
       const interacted = gameState.screen === "level2"
         ? interactWithLevel2Object()
         : interactWithNearbyObject();
