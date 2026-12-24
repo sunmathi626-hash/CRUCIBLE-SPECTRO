@@ -627,9 +627,7 @@
   }
 
   function getLevelCollisionRects() {
-    return getEnvironmentSolids().concat(
-      mirrorStates.filter((mirror) => mirror.active).map(getMirrorBounds)
-    );
+    return getEnvironmentSolids();
   }
 
   function getGearById(id) {
@@ -1707,7 +1705,7 @@
     return player[axis] + player[dimension] / 2 < solid[axis] + solid[dimension] / 2 ? -1 : 1;
   }
 
-  function movePlayerAxis(player, amount, axis, solids, slagContacts) {
+  function movePlayerAxis(player, amount, axis, solids) {
     const stepCount = Math.max(1, Math.ceil(Math.abs(amount) / 8));
     const step = amount / stepCount;
     for (let index = 0; index < stepCount; index += 1) {
@@ -1720,8 +1718,6 @@
       player[axis] += step;
       for (const solid of solids) {
         if (!Collision.rectanglesOverlap(player, solid)) continue;
-        const slag = slagObstacleStates.find((obstacle) => obstacle === solid);
-        if (slag) slagContacts.add(slag.id);
         const alreadyOverlapping = Collision.rectanglesOverlap(previousBounds, solid);
         if (axis === "x") {
           const side = getCollisionSide(player, solid, axis, amount, alreadyOverlapping);
@@ -1739,9 +1735,7 @@
 
   function updatePlayer(player, keys, deltaSeconds, solids = LEVEL_SOLIDS) {
     const horizontal = Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
-    const vertical = 0;
     const targetX = horizontal * player.speed;
-    const targetY = 0;
 
     function approach(current, target, step) {
       if (current < target) return Math.min(current + step, target);
@@ -1749,28 +1743,21 @@
       return current;
     }
 
-    const accelerating = horizontal !== 0 || vertical !== 0;
+    const accelerating = horizontal !== 0;
     const rate = (accelerating ? PLAYER_ACCELERATION : PLAYER_FRICTION) * deltaSeconds;
     player.velocityX = approach(player.velocityX, targetX, rate);
-    player.velocityY = approach(player.velocityY, targetY, rate);
+    player.velocityY = 0;
     if (Math.abs(player.velocityX) < 0.1) player.velocityX = 0;
     if (Math.abs(player.velocityY) < 0.1) player.velocityY = 0;
 
     if (horizontal !== 0) player.direction = horizontal < 0 ? "left" : "right";
-    const slagContacts = new Set();
-    movePlayerAxis(player, player.velocityX * deltaSeconds, "x", solids, slagContacts);
-    movePlayerAxis(player, player.velocityY * deltaSeconds, "y", solids, slagContacts);
-    slagContacts.forEach((id) => {
-      if (!slagSystemState.collidingObstacleIds.has(id)) showSlagResetMessage();
-    });
-    slagSystemState.collidingObstacleIds = slagContacts;
+    player.y = PLAY_AREA.floor - player.height;
+    movePlayerAxis(player, player.velocityX * deltaSeconds, "x", solids);
 
     const boundedX = Math.max(PLAY_AREA.left, Math.min(PLAY_AREA.right - player.width, player.x));
-    const boundedY = Math.max(PLAY_AREA.top, Math.min(PLAY_AREA.floor - player.height, player.y));
     if (boundedX !== player.x) player.velocityX = 0;
-    if (boundedY !== player.y) player.velocityY = 0;
     player.x = boundedX;
-    player.y = boundedY;
+    player.y = PLAY_AREA.floor - player.height;
     player.isMoving = Math.hypot(player.velocityX, player.velocityY) > 8;
     if (player.isMoving) player.animationTime += deltaSeconds * Math.hypot(player.velocityX, player.velocityY) / player.speed;
     else player.animationTime += deltaSeconds;
@@ -3218,6 +3205,39 @@
     ctx.textAlign = "left";
   }
 
+  function drawNextGoalArrow() {
+    if (gameState.screen !== "playing" && !isGearRoom()) return;
+    let targetX;
+    if (gameState.screen === "playing") {
+      targetX = isExitOpen() ? EXIT_PASSAGE.x : mirrorStates[0].position.x;
+    } else if (gearStates.gateReleasedAt !== null || gearStates.mechanismUnlocked) {
+      targetX = LEVEL2_EXIT_PASSAGE.x;
+    } else {
+      targetX = getGearById("gear-a").position.x;
+    }
+    const playerCenter = playerState.x + playerState.width / 2;
+    const direction = targetX >= playerCenter ? 1 : -1;
+    const x = playerCenter;
+    const y = playerState.y - 17 - Math.sin(gameState.elapsed * 5) * 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(direction, 1);
+    ctx.fillStyle = "#baff72";
+    ctx.shadowColor = "#8bff6d";
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(-2, -10);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(-2, 10);
+    ctx.lineTo(-2, 4);
+    ctx.lineTo(-14, 4);
+    ctx.lineTo(-14, -4);
+    ctx.lineTo(-2, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function renderGame() {
     if (gameState.screen === "level2" ||
         gameState.screen === "level3" ||
@@ -3234,6 +3254,7 @@
       drawLevel2RingMirrors();
       drawLevel2Optics(gameState.elapsed);
       PlayerSystem.draw(ctx, gameState.playerState);
+      drawNextGoalArrow();
       drawLevel2Hud();
       return;
     }
@@ -3256,6 +3277,7 @@
     } else {
       PlayerSystem.draw(ctx, gameState.playerState);
     }
+    drawNextGoalArrow();
     drawForegroundLayer(gameState.elapsed);
     if (gameState.screen === "playing") drawHud();
   }
@@ -3322,7 +3344,7 @@
             <div class="instruction-step"><span class="instruction-icon">💡</span><p><strong>NEED HELP?</strong><span>Tap Hint any time to open the locks for you.</span></p></div>
             <div class="instruction-step"><span class="instruction-icon">↻</span><p><strong>START AGAIN</strong><span>Tap Restart Puzzle whenever you want.</span></p></div>
           </div>
-          <p class="small-note">Glowing hot spots are obstacles. Take your time, and use Pause whenever you need a break.</p>
+          <p class="small-note">Hot spots are safe to walk past. Tap Hint whenever you want help.</p>
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
     } else if (gameState.screen === "levels") {
@@ -3614,16 +3636,35 @@
     const button = event.target.closest("[data-move]");
     if (!button || (gameState.screen !== "playing" && !isGearRoom())) return;
     event.preventDefault();
+    const timer = touchMoveTimers.get(button.dataset.move);
+    if (timer) {
+      window.clearTimeout(timer);
+      touchMoveTimers.delete(button.dataset.move);
+    }
     gameState.keys.add(button.dataset.move);
     button.setPointerCapture(event.pointerId);
   });
+  const touchMoveTimers = new Map();
   function releaseTouchDirection(event) {
     const button = event.target.closest("[data-move]");
-    if (button) gameState.keys.delete(button.dataset.move);
+    if (!button) return;
+    const direction = button.dataset.move;
+    gameState.keys.delete(direction);
+    const oldTimer = touchMoveTimers.get(direction);
+    if (oldTimer) {
+      window.clearTimeout(oldTimer);
+      touchMoveTimers.delete(direction);
+    }
+    if (event.type !== "pointerup") return;
+    gameState.keys.add(direction);
+    const timer = window.setTimeout(() => {
+      gameState.keys.delete(direction);
+      touchMoveTimers.delete(direction);
+    }, 180);
+    touchMoveTimers.set(direction, timer);
   }
   screenUi.addEventListener("pointerup", releaseTouchDirection);
   screenUi.addEventListener("pointercancel", releaseTouchDirection);
-  screenUi.addEventListener("lostpointercapture", releaseTouchDirection);
   canvas.addEventListener("click", (event) => {
     const point = getCanvasPoint(event);
     if (isGearRoom()) {
@@ -3673,7 +3714,11 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     gameState.keys.delete(key);
   });
-  window.addEventListener("blur", () => gameState.keys.clear());
+  window.addEventListener("blur", () => {
+    gameState.keys.clear();
+    touchMoveTimers.forEach((timer) => window.clearTimeout(timer));
+    touchMoveTimers.clear();
+  });
 
   renderOverlay();
   requestAnimationFrame(gameLoop);
