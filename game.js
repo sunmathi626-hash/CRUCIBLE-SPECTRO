@@ -17,16 +17,29 @@
   const EXIT_OPEN_DURATION = 1.2;
   const EXIT_PASSAGE = { x: 882, y: 263, width: 48, height: 152 };
   const LEVEL2_UNLOCK_KEY = "foundry-smelting-halls.level2-unlocked";
+  const LEVEL3_UNLOCK_KEY = "foundry-smelting-halls.level3-unlocked";
   const LEVEL2_EXIT_PASSAGE = { x: 870, y: 263, width: 108, height: 152 };
   const FURNACE_POSITIONS = [20, 330, 608];
   const FURNACE_Y = 187;
   const EXIT_DOOR_BOUNDS = { x: 858, y: 247, width: 96, height: 183 };
   const exitDoorState = { openedAt: null };
   let level2Unlocked = false;
+  let level3Unlocked = false;
   try {
     level2Unlocked = window.localStorage.getItem(LEVEL2_UNLOCK_KEY) === "true";
+    level3Unlocked = window.localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
   } catch (error) {
     console.error("Unable to read Foundry Smelting Halls progress from localStorage.", error);
+  }
+
+  function unlockLevel3() {
+    if (level3Unlocked) return;
+    level3Unlocked = true;
+    try {
+      window.localStorage.setItem(LEVEL3_UNLOCK_KEY, "true");
+    } catch (error) {
+      console.error("Unable to save Foundry Smelting Halls progress to localStorage.", error);
+    }
   }
   const LEVEL_SOLIDS = [
     { x: 0, y: 430, width: WIDTH, height: HEIGHT - 430 },
@@ -572,14 +585,12 @@
 
   function getTouchControlsMarkup() {
     return `
-      <div class="touch-controls" aria-label="Touch controls">
-        <button class="touch-use" data-action="interact" aria-label="Use nearby object">USE</button>
+      <div class="touch-controls" aria-label="Game controls">
         <div class="touch-directions" aria-label="Move">
-          <button data-move="w" aria-label="Move up">↑</button>
-          <button data-move="a" aria-label="Move left">←</button>
-          <button data-move="s" aria-label="Move down">↓</button>
-          <button data-move="d" aria-label="Move right">→</button>
+          <button data-move="ArrowLeft" aria-label="Move left">←</button>
+          <button data-move="ArrowRight" aria-label="Move right">→</button>
         </div>
+        <button class="touch-use" data-action="interact" aria-label="Use nearby object">E</button>
       </div>`;
   }
 
@@ -800,6 +811,15 @@
     if (gameState.screen !== "level2" || !isLevel2GateOpen() || !hasPlayerEnteredLevel2Exit()) return;
     gameState.screen = "level2-complete";
     gameState.keys.clear();
+    unlockLevel3();
+    playSound("complete");
+    renderOverlay();
+  }
+
+  function completeLevel3() {
+    if (gameState.screen !== "level3" || !isLevel2GateOpen() || !hasPlayerEnteredLevel2Exit()) return;
+    gameState.screen = "level3-complete";
+    gameState.keys.clear();
     playSound("complete");
     renderOverlay();
   }
@@ -872,7 +892,9 @@
 
   function rotateNearbyMirror(mirror) {
     if (!mirror) return false;
-    mirror.targetRotation = (mirror.targetRotation + 45) % 360;
+    mirror.targetRotation = Math.abs(mirror.targetRotation - mirror.initialRotation) < 0.1
+      ? (mirror.initialRotation + 90) % 360
+      : mirror.initialRotation;
     mirror.active = true;
     mirrorSystemState.selectedMirrorId = mirror.id;
     filterSystemState.selectedFilterId = null;
@@ -1125,23 +1147,23 @@
     const nearbyFilter = getNearbyFilterEntry();
     const emitterDistance = getEmitterDistance();
     if (nearbyFilter && nearbyFilter.filter.id === filterSystemState.selectedFilterId) {
-      return `Press E / Space or tap USE to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
+      return `Press E to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
     }
     if (nearbyMirror && nearbyMirror.mirror.id === mirrorSystemState.selectedMirrorId) {
-      return `Press E / Space or tap USE to turn the selected mirror`;
+      return `Press E to turn the mirror`;
     }
     const emitterIsNearest = emitterDistance <= LIGHT_EMITTER.interactionRange &&
       emitterDistance <= (nearbyMirror ? nearbyMirror.distance : Infinity) &&
       emitterDistance <= (nearbyFilter ? nearbyFilter.distance : Infinity);
     if (emitterIsNearest) {
       return lightBeamStates.active
-        ? "Press E / Space or tap USE to turn off the light"
-        : "Press E / Space or tap USE to turn on the light";
+        ? "Press E to turn off the light"
+        : "Press E to turn on the light";
     }
     if (nearbyFilter && (!nearbyMirror || nearbyFilter.distance <= nearbyMirror.distance)) {
-      return `Press E / Space or tap USE to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
+      return `Press E to ${nearbyFilter.filter.active ? "turn off" : "turn on"} ${nearbyFilter.filter.name}`;
     }
-    if (nearbyMirror) return `Press E / Space or tap USE to turn the selected mirror`;
+    if (nearbyMirror) return `Press E to turn the mirror`;
     const selectedFilter = filterStates.find((filter) => filter.id === filterSystemState.selectedFilterId);
     if (selectedFilter) return `Selected ${selectedFilter.name} · walk closer, then tap USE`;
     const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
@@ -1195,7 +1217,7 @@
       if (Math.abs(selectedMirror.targetLocalRotation - selectedMirror.localRotation) > 0.01) {
         return "Wait for the mirror to stop turning";
       }
-      return "Tap USE (or press E / Space) to turn this mirror";
+      return "Press E to turn this mirror";
     }
     if (gearStates.gateReleasedAt !== null) return "EXIT GATE RELEASED / MOVE THROUGH TO THE RIGHT";
     if (!isPlayerNearDrivingGear()) return "Walk to Gear A, or tap a mirror to choose it";
@@ -1203,10 +1225,10 @@
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
       return "Gears are moving. Wait for them to stop";
     }
-    if (gearStates.mechanismUnlocked) return "Tap USE (or press E / Space) to turn Gear A";
+    if (gearStates.mechanismUnlocked) return "Gear A is ready!";
     return gearStates.driverSteps === 0
-      ? "Walk to Gear A, then tap USE (or press E / Space)"
-      : `Tap USE to turn Gear A · ${gearStates.stepsToRelease - gearStates.driverSteps} turns left`;
+      ? "Walk to Gear A, then press E once"
+      : "The gears are turning!";
   }
 
   function updateLevel2InteractionPrompt() {
@@ -1278,7 +1300,9 @@
       return true;
     }
 
-    mirror.targetLocalRotation += GEAR_TURN_ANGLE;
+    mirror.targetLocalRotation = Math.abs(mirror.targetLocalRotation - mirror.initialLocalRotation) < 0.1
+      ? mirror.initialLocalRotation + 90
+      : mirror.initialLocalRotation;
     playSound("mirror");
     setGearFeedback(`${mirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / ROTATING +45°`);
     return true;
@@ -1305,16 +1329,15 @@
 
     driver.active = true;
     driven.active = true;
-    gearStates.driverSteps = Math.min(gearStates.driverSteps + 1, gearStates.stepsToRelease);
-    driver.targetRotation += GEAR_TURN_ANGLE;
+    const remainingTurns = gearStates.stepsToRelease - gearStates.driverSteps;
+    gearStates.driverSteps = gearStates.stepsToRelease;
+    driver.targetRotation += GEAR_TURN_ANGLE * remainingTurns;
     driven.targetRotation = driven.phaseOffset - driver.targetRotation * getGearRatio();
     playSound("gear");
 
     if (gearStates.driverSteps === gearStates.stepsToRelease) {
-      setGearFeedback("FINAL TURN / GEAR B ALIGNING");
-    } else {
-      setGearFeedback(`GEAR B COUNTER-ROTATING / ${gearStates.driverSteps} OF ${gearStates.stepsToRelease}`);
     }
+    setGearFeedback("GREAT! THE GEARS ARE WORKING!");
     return true;
   }
 
