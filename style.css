@@ -2,7 +2,7 @@
   color-scheme: dark;
   font-family: "Segoe UI", Arial, sans-serif;
   background: #101213;
-  color: #eee9dc;
+  color: #f1dba1;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -16,7 +16,7 @@ body {
   display: grid;
   place-items: center;
   overflow-x: hidden;
-  background: radial-gradient(ellipse at 50% 45%, rgba(114, 60, 31, .12), transparent 58%), #101213;
+  background: radial-gradient(ellipse at 50% 45%, rgba(222, 88, 15, 0.12), transparent 58%), #101213;
 }
 
 .game-shell {
