@@ -1300,7 +1300,7 @@
       ? mirror.initialLocalRotation + 90
       : mirror.initialLocalRotation;
     playSound("mirror");
-    setGearFeedback(`${mirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / ROTATING +45°`);
+    setGearFeedback("THE MIRROR FLIPS!");
     return true;
   }
 
@@ -2403,9 +2403,9 @@
     ctx.strokeRect(x + 8, y + 8, 80, 169);
     if (unlocked) {
       const portal = ctx.createLinearGradient(x + 16, y + 16, x + 80, y + 168);
-      portal.addColorStop(0, "#392f27");
-      portal.addColorStop(0.5, "#101c1b");
-      portal.addColorStop(1, "#243b38");
+      portal.addColorStop(0, "#b2ff8a");
+      portal.addColorStop(0.5, "#2c964b");
+      portal.addColorStop(1, "#125a3d");
       ctx.fillStyle = portal;
       ctx.fillRect(x + 16, y + 16, 64, 152);
       ctx.fillStyle = `rgba(255,218,139,${0.08 + warning * 0.1 + openProgress * 0.12})`;
@@ -2419,11 +2419,26 @@
         ctx.fillRect(x + 18 - panelSlide, y + 22, 27, 3);
         ctx.fillRect(x + 49 + panelSlide, y + 22, 27, 3);
       }
-      ctx.fillStyle = "#f4ce79";
+      ctx.fillStyle = "#eaffd0";
       ctx.font = "700 9px monospace";
       ctx.textAlign = "center";
       ctx.fillText(openProgress < 1 ? "OPENING" : "OPEN", x + 48, y + 130);
       ctx.fillStyle = `rgba(255, 218, 139, ${0.35 + warning * 0.45})`;
+      ctx.save();
+      ctx.shadowColor = "#8eff75";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "#9aff78";
+      ctx.beginPath();
+      ctx.moveTo(x - 48, y + 91);
+      ctx.lineTo(x - 17, y + 91);
+      ctx.lineTo(x - 17, y + 78);
+      ctx.lineTo(x + 2, y + 98);
+      ctx.lineTo(x - 17, y + 117);
+      ctx.lineTo(x - 17, y + 104);
+      ctx.lineTo(x - 48, y + 104);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     } else {
       ctx.fillStyle = "#333a3a";
       ctx.fillRect(x + 16, y + 16, 64, 152);
@@ -3082,13 +3097,13 @@
     ctx.fillRect(808, 258, 7, 174);
     ctx.fillRect(849, 258, 7, 174);
     ctx.fillRect(808, 258, 48, 7);
-    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#d19a50" : "#6e7775";
+    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#7ce773" : "#6e7775";
     ctx.fillRect(818, gateY, 28, 158);
     ctx.fillStyle = "#222a2b";
     for (let y = gateY + 9; y < gateY + 150; y += 22) {
       ctx.fillRect(820, y, 24, 5);
     }
-    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#92e29a" : "#f0784d";
+    ctx.fillStyle = gearStates.gateReleasedAt !== null ? "#b9ff91" : "#f0784d";
     ctx.shadowColor = ctx.fillStyle;
     ctx.shadowBlur = 9 + Math.sin(time * 4) * 2;
     ctx.beginPath();
@@ -3099,6 +3114,23 @@
     ctx.textAlign = "center";
     ctx.font = "700 8px monospace";
     ctx.fillText(gearStates.gateReleasedAt !== null ? "RELEASED" : "LOCKED", 832, 240);
+    if (gearStates.gateReleasedAt !== null) {
+      ctx.save();
+      ctx.shadowColor = "#8eff75";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#9aff78";
+      ctx.beginPath();
+      ctx.moveTo(756, 345);
+      ctx.lineTo(785, 345);
+      ctx.lineTo(785, 332);
+      ctx.lineTo(804, 352);
+      ctx.lineTo(785, 371);
+      ctx.lineTo(785, 358);
+      ctx.lineTo(756, 358);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawLevel2Mechanism(time) {
@@ -3259,7 +3291,8 @@
         gameState.screen === "level3" ||
         gameState.screen === "level2-complete" ||
         gameState.screen === "level3-complete" ||
-        (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
+        (gameState.screen === "paused" &&
+          (gameState.pausedScreen === "level2" || gameState.pausedScreen === "level3"))) {
       drawLevel2Environment(gameState.elapsed);
       drawLevel2SlagObstacles(gameState.elapsed);
       drawLevel2Rings(ringStates.animationTime);
@@ -3416,7 +3449,6 @@
       <div class="goal-message" role="status">${gameState.goalMessage}</div>
       <button class="hint-button" data-action="hint">💡 Hint</button>
       <button class="restart-puzzle-button" data-action="restart-level">↻ Restart Puzzle</button>`;
-    screenUi.insertAdjacentHTML("beforeend", getTouchControlsMarkup());
       screenUi.insertAdjacentHTML("beforeend", `
         <div class="interaction-panel">
           <kbd>E</kbd>
@@ -3432,9 +3464,9 @@
               <p class="panel-kicker">LEVEL 2 / FIELD GUIDE</p>
               <h2 id="level2-help-title">The Mechanical Smelting Core</h2>
               <div class="instruction-list">
-                <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use the arrow keys or WASD. On a phone or tablet, use the arrows on the screen.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">⚙</span><p><strong>TURN THE GEARS</strong><span>Walk to Gear A and press E or Space, or tap USE. Each turn moves both rings. Wait for them to stop.</span></p></div>
-                <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>TURN MIRRORS</strong><span>Tap or click a mirror to choose it. Walk close, then press E or Space, or tap USE.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">←→</span><p><strong>MOVE</strong><span>Use the left and right arrow buttons.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">⚙</span><p><strong>TURN THE GEARS</strong><span>Walk to Gear A and press E once.</span></p></div>
+                <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>TURN MIRRORS</strong><span>Walk close, then press E to flip a mirror.</span></p></div>
                 <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>GUIDE THE LIGHT</strong><span>Send red to Fire, blue to Water, yellow to Earth, and green to Air.</span></p></div>
                 <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>FIND THE EXIT</strong><span>When all four locks say OPEN, walk right through the gate.</span></p></div>
               </div>
