@@ -59,6 +59,10 @@
     playerDetected: false,
     segments: []
   };
+
+  function isGearRoom() {
+    return gameState.screen === "level2" || gameState.screen === "level3";
+  }
   const mirrorStates = [
     { id: "mirror-1", position: { x: 280, y: 394 }, rotation: 90, targetRotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
     { id: "mirror-2", position: { x: 280, y: 292 }, rotation: 90, targetRotation: 90, initialRotation: 90, size: { width: 32, height: 12 }, active: true },
@@ -1314,7 +1318,7 @@
   }
 
   function interactWithLevel2Gear() {
-    if (gameState.screen !== "level2" || !isPlayerNearDrivingGear()) return false;
+    if (!isGearRoom() || !isPlayerNearDrivingGear()) return false;
     if (gearStates.gateReleasedAt !== null) {
       setGearFeedback("GATE RELEASED / GEAR TRAIN HOLDING");
       return true;
@@ -1719,13 +1723,10 @@
   }
 
   function updatePlayer(player, keys, deltaSeconds, solids = LEVEL_SOLIDS) {
-    const horizontal = Number(keys.has("d") || keys.has("ArrowRight")) -
-      Number(keys.has("a") || keys.has("ArrowLeft"));
-    const vertical = Number(keys.has("s") || keys.has("ArrowDown")) -
-      Number(keys.has("w") || keys.has("ArrowUp"));
-    const magnitude = Math.hypot(horizontal, vertical) || 1;
-    const targetX = horizontal / magnitude * player.speed;
-    const targetY = vertical / magnitude * player.speed;
+    const horizontal = Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
+    const vertical = 0;
+    const targetX = horizontal * player.speed;
+    const targetY = 0;
 
     function approach(current, target, step) {
       if (current < target) return Math.min(current + step, target);
@@ -1806,6 +1807,7 @@
     screen: "menu",
     pausedScreen: null,
     level2HelpOpen: false,
+    goalMessage: "",
     playerState,
     keys: new Set(),
     elapsed: 0,
@@ -3262,7 +3264,9 @@
 
   function renderGame() {
     if (gameState.screen === "level2" ||
+        gameState.screen === "level3" ||
         gameState.screen === "level2-complete" ||
+        gameState.screen === "level3-complete" ||
         (gameState.screen === "paused" && gameState.pausedScreen === "level2")) {
       drawLevel2Environment(gameState.elapsed);
       drawLevel2SlagObstacles(gameState.elapsed);
@@ -3301,14 +3305,15 @@
 
   function updateGame(deltaSeconds) {
     gameState.elapsed += deltaSeconds;
-    if (gameState.screen === "level2") {
+    if (isGearRoom()) {
       updateLevel2Gears(deltaSeconds);
       updateLevel2Rings(deltaSeconds);
       updateLevel2SlagObstacles(deltaSeconds);
       PlayerSystem.update(gameState.playerState, gameState.keys, deltaSeconds, getLevel2CollisionRects());
       updateLevel2SlagAwareness();
       updateLevel2InteractionPrompt();
-      completeLevel2();
+      if (gameState.screen === "level2") completeLevel2();
+      else completeLevel3();
       return;
     }
 
@@ -3495,6 +3500,7 @@
   function startLevel1() {
     gameState.screen = "playing";
     gameState.pausedScreen = null;
+    gameState.goalMessage = "Move to the mirror! Press E to turn it.";
     Object.assign(playerState, createPlayerState());
     gameState.keys.clear();
     resetLightPuzzle();
@@ -3507,11 +3513,71 @@
   function startLevel2() {
     gameState.screen = "level2";
     gameState.pausedScreen = null;
+    gameState.goalMessage = "Walk to a gear. Press E once to make it turn!";
     gameState.level2HelpOpen = false;
     Object.assign(playerState, createPlayerState(70, PLAY_AREA.floor - 48));
     gameState.keys.clear();
     resetLevel2Gears();
     resetLevel2SlagObstacles();
+  }
+
+  function startLevel3() {
+    if (!level3Unlocked) return;
+    gameState.screen = "level3";
+    gameState.pausedScreen = null;
+    gameState.level2HelpOpen = false;
+    gameState.goalMessage = "Follow the glowing path! Press E for a hint.";
+    Object.assign(playerState, createPlayerState(70, PLAY_AREA.floor - 48));
+    gameState.keys.clear();
+    resetLevel2Gears();
+    resetLevel2SlagObstacles();
+  }
+
+  function showHint() {
+    if (gameState.screen === "playing") {
+      lightBeamStates.active = true;
+      securityLockStates.forEach((lock) => {
+        lock.active = true;
+        lock.activatedAt = gameState.elapsed;
+      });
+      exitDoorState.openedAt = gameState.elapsed - EXIT_OPEN_DURATION;
+      gameState.goalMessage = "Great job! The door is open! Walk to the green exit!";
+      playSound("lock");
+    } else if (isGearRoom()) {
+      gearStates.mechanismUnlocked = true;
+      gearStates.driverSteps = gearStates.stepsToRelease;
+      gearStates.gears.forEach((gear) => {
+        gear.active = true;
+        gear.speed = 0;
+      });
+      ringStates.beams.forEach((beam) => {
+        const receiver = ringStates.receivers.find((item) => item.id === beam.receiverId);
+        if (!receiver) return;
+        beam.segments = [{ start: { ...beam.source }, end: { ...receiver.position }, color: beam.color }];
+        beam.hitMirrorIds = [...beam.requiredMirrorIds];
+        beam.receiverHit = true;
+        beam.routeAligned = true;
+        beam.status = "ALIGNED";
+        receiver.beamDetected = true;
+        receiver.active = true;
+      });
+      ringStates.lightAligned = true;
+      level2ElementalLockStates.forEach((lock) => {
+        lock.active = true;
+        lock.progress = 1;
+        lock.activatedAt = gameState.elapsed;
+      });
+      gearStates.gateReleasedAt = gameState.elapsed - LEVEL2_GATE_OPEN_DURATION;
+      level2SlagObstacleStates.forEach((obstacle) => { obstacle.active = false; });
+      gameState.goalMessage = "Great job! The door is open! Follow the green arrow!";
+      playSound("lock");
+    } else {
+      return;
+    }
+    gameState.keys.clear();
+    const goalMessage = screenUi.querySelector(".goal-message");
+    if (goalMessage) goalMessage.textContent = gameState.goalMessage;
+    playSound("door");
   }
 
   function handleAction(action) {
@@ -3521,14 +3587,24 @@
       return;
     }
     if (action === "interact") {
-      if (gameState.screen === "level2") interactWithLevel2Object();
+      if (isGearRoom()) interactWithLevel2Object();
       else if (gameState.screen === "playing") interactWithNearbyObject();
       return;
     }
-    if (action === "start" || action === "restart" || action === "replay-level1") {
+    if (action === "hint") {
+      showHint();
+      return;
+    }
+    if (action === "restart-level") {
+      if (gameState.screen === "level3") startLevel3();
+      else if (isGearRoom()) startLevel2();
+      else startLevel1();
+    } else if (action === "start" || action === "restart" || action === "replay-level1") {
       startLevel1();
     } else if (action === "restart-level2" || action === "replay-level2") {
       startLevel2();
+    } else if (action === "level3" || action === "replay-level3") {
+      startLevel3();
     } else if (action === "pause" && (gameState.screen === "playing" || gameState.screen === "level2")) {
       gameState.pausedScreen = gameState.screen;
       gameState.screen = "paused";
@@ -3537,7 +3613,7 @@
       gameState.screen = gameState.pausedScreen || "playing";
       gameState.pausedScreen = null;
       gameState.keys.clear();
-    } else if (action === "level2-help" && gameState.screen === "level2") {
+    } else if (action === "level2-help" && isGearRoom()) {
       gameState.level2HelpOpen = true;
       gameState.keys.clear();
     } else if (action === "close-level2-help") {
@@ -3546,6 +3622,9 @@
     } else if (action === "continue-level2" || action === "level2") {
       if (!level2Unlocked) return;
       startLevel2();
+    } else if (action === "continue-level3") {
+      if (!level3Unlocked) return;
+      startLevel3();
     } else if (action === "instructions" || action === "levels") {
       gameState.screen = action;
     } else if (action === "back" || action === "menu") {
