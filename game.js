@@ -2927,7 +2927,7 @@
 
   function drawLevel2Optics(time) {
     ctx.save();
-    ctxfillStyle = "#222a2b";
+    ctx.fillStyle = "#222a2b";
     ctx.fillRect(32, ringAMirrorTopPosition.y - 17, 26, 30);
     ctx.fillRect(32, ringAMirrorBottomPosition.y - 15, 26, 26);
     ctx.strokeStyle = "#75817e";
