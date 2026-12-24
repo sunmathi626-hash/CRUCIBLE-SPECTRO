@@ -662,16 +662,7 @@
 
   function getLevel2CollisionRects() {
     const solids = [
-      { x: 0, y: PLAY_AREA.floor, width: WIDTH, height: HEIGHT - PLAY_AREA.floor },
-      ...gearStates.gears.map(getGearBounds),
-      ...level2SlagObstacleStates.filter((obstacle) => obstacle.active),
-      ...getRingMirrorWorldStates()
-        .filter((mirror) => mirror.active)
-        .map((mirror) => Collision.rotatedRectangleBounds(
-          mirror.position,
-          mirror.size,
-          mirror.rotation
-        ))
+      { x: 0, y: PLAY_AREA.floor, width: WIDTH, height: HEIGHT - PLAY_AREA.floor }
     ];
     if (!isLevel2GateOpen()) solids.push(LEVEL2_GATE_SOLID);
     return solids;
@@ -754,7 +745,7 @@
     const levelSolids = isExitOpen()
       ? LEVEL_SOLIDS.filter((solid) => solid !== EXIT_DOOR_BOUNDS)
       : LEVEL_SOLIDS;
-    return levelSolids.concat(slagObstacleStates.filter((obstacle) => obstacle.active));
+    return levelSolids;
   }
 
   function isExitUnlocked() {
@@ -3481,12 +3472,12 @@
     } else if (gameState.screen === "paused") {
       screenUi.innerHTML = `
         <section class="pause-panel">
-          <p class="panel-kicker">SHIFT PAUSED / ${gameState.pausedScreen === "level2" ? "LEVEL 2" : "LEVEL 1"}</p>
-          <h2>${gameState.pausedScreen === "level2" ? "The Mechanical Smelting Core" : "Light Alignment Chamber"}</h2>
+          <p class="panel-kicker">GAME PAUSED / LEVEL ${gameState.pausedScreen === "level3" ? "3" : gameState.pausedScreen === "level2" ? "2" : "1"}</p>
+          <h2>${gameState.pausedScreen === "level3" ? "The Final Smelting Hall" : gameState.pausedScreen === "level2" ? "The Mechanical Smelting Core" : "Light Alignment Chamber"}</h2>
           <p>Resume preserves progress; restarting resets the chamber.</p>
           <div class="pause-actions">
             <button class="ui-button primary" data-action="resume">Resume <span>▶</span></button>
-            <button class="ui-button" data-action="${gameState.pausedScreen === "level2" ? "restart-level2" : "restart"}">Restart Level <span>↻</span></button>
+            <button class="ui-button" data-action="restart-level">Restart Puzzle <span>↻</span></button>
             <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
           </div>
         </section>`;
@@ -3614,8 +3605,8 @@
       return;
     }
     if (action === "restart-level") {
-      if (gameState.screen === "level3") startLevel3();
-      else if (isGearRoom()) startLevel2();
+      if (gameState.screen === "level3" || gameState.pausedScreen === "level3") startLevel3();
+      else if (gameState.screen === "level2" || gameState.pausedScreen === "level2") startLevel2();
       else startLevel1();
     } else if (action === "start" || action === "restart" || action === "replay-level1") {
       startLevel1();
