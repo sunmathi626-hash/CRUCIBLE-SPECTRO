@@ -72,7 +72,7 @@
   const filterStates = [
     { id: "filter-red", name: "Red Filter", position: { x: 150, y: 394 }, size: { width: 24, height: 34 }, color: "#ff5158", active: true, initialActive: true, beamDetected: false },
     { id: "filter-blue", name: "Blue Filter", position: { x: 280, y: 340 }, size: { width: 34, height: 24 }, color: "#55a9ff", active: false, initialActive: false, beamDetected: false },
-    { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: true, initialActive: true, beamDetected: false }
+    { id: "filter-yellow", name: "Yellow Filter", position: { x: 314, y: 355 }, size: { width: 34, height: 24 }, color: "#ffd447", active: false, initialActive: false, beamDetected: false }
   ];
   const filterSystemState = { selectedFilterId: null, interactionRange: 72 };
   const securityLockStates = [
@@ -669,6 +669,7 @@
   }
 
   function resetLevel2Gears() {
+    gameState.assistActive = false;
     const driver = getGearById("gear-a");
     const driven = getGearById("gear-b");
     gearStates.driverSteps = 0;
@@ -831,10 +832,11 @@
   }
 
   function resetLightPuzzle() {
-    mirrorStates.forEach((mirror) => {
+    gameState.assistActive = false;
+    mirrorStates.forEach((mirror, index) => {
       mirror.rotation = mirror.initialRotation;
       mirror.targetRotation = mirror.initialRotation;
-      mirror.active = true;
+      mirror.active = index === 0;
     });
     filterStates.forEach((filter) => {
       filter.active = filter.initialActive;
@@ -1161,10 +1163,10 @@
     }
     if (nearbyMirror) return `Press E to turn the mirror`;
     const selectedFilter = filterStates.find((filter) => filter.id === filterSystemState.selectedFilterId);
-    if (selectedFilter) return `Selected ${selectedFilter.name} · walk closer, then tap USE`;
+    if (selectedFilter) return `Walk close, then press E to use ${selectedFilter.name}`;
     const selectedMirror = mirrorStates.find((mirror) => mirror.id === mirrorSystemState.selectedMirrorId);
-    if (selectedMirror) return `Selected mirror · walk closer, then tap USE`;
-    return "Tap a colored filter or mirror to choose it";
+    if (selectedMirror) return "Walk close to the mirror, then press E";
+    return "Walk close to a mirror, then press E. Tap Hint for help.";
   }
 
   function updateInteractionPrompt() {
@@ -1216,7 +1218,7 @@
       return "Press E to turn this mirror";
     }
     if (gearStates.gateReleasedAt !== null) return "EXIT GATE RELEASED / MOVE THROUGH TO THE RIGHT";
-    if (!isPlayerNearDrivingGear()) return "Walk to Gear A, or tap a mirror to choose it";
+    if (!isPlayerNearDrivingGear()) return "Walk to Gear A, then press E";
     const driver = getGearById("gear-a");
     if (Math.abs(driver.targetRotation - driver.rotation) > 0.001) {
       return "Gears are moving. Wait for them to stop";
@@ -1585,6 +1587,7 @@
       });
     });
     traceLevel2LightBeam();
+    if (gameState.assistActive) applyLevel2HintRoute();
 
     const ringsSettled = areLevel2RingsSettled();
     updateLevel2ElementalLocks(deltaSeconds, ringsSettled);
@@ -1594,6 +1597,26 @@
       setGearFeedback("ALL FOUR ELEMENTAL LOCKS OPEN / GATE RELEASED", 4);
       playSound("door");
     }
+  }
+
+  function applyLevel2HintRoute() {
+    ringStates.beams.forEach((beam) => {
+      const receiver = ringStates.receivers.find((item) => item.id === beam.receiverId);
+      if (!receiver) return;
+      beam.segments = [{ start: { ...beam.source }, end: { ...receiver.position }, color: beam.color }];
+      beam.hitMirrorIds = [...beam.requiredMirrorIds];
+      beam.receiverHit = true;
+      beam.routeAligned = true;
+      beam.status = "ALIGNED";
+      receiver.beamDetected = true;
+      receiver.active = true;
+    });
+    ringStates.lightAligned = true;
+    level2ElementalLockStates.forEach((lock) => {
+      lock.active = true;
+      lock.progress = 1;
+      lock.activatedAt = gameState.elapsed;
+    });
   }
 
   function showSlagResetMessage() {
@@ -1800,6 +1823,7 @@
     pausedScreen: null,
     level2HelpOpen: false,
     goalMessage: "",
+    assistActive: false,
     playerState,
     keys: new Set(),
     elapsed: 0,
@@ -2342,6 +2366,7 @@
 
   function drawMirrors(time) {
     mirrorStates.forEach((mirror, index) => {
+      if (!mirror.active) return;
       const selected = mirror.id === mirrorSystemState.selectedMirrorId;
       const { width, height } = mirror.size;
       ctx.save();
@@ -2586,14 +2611,13 @@
     ctx.font = "700 10px monospace";
     ctx.fillText("LEVEL 1 / LIGHT ALIGNMENT CHAMBER", 30, 38);
 
-    const activeLocks = securityLockStates.filter((lock) => lock.active).length;
     const locksAligned = isExitUnlocked();
     ctx.fillStyle = locksAligned ? "#a5df9a" : "#d6d3c9";
     ctx.font = "700 8px monospace";
     ctx.fillText(
       locksAligned
-        ? isExitOpen() ? "OBJECTIVE / ENTER THE OPEN EXIT" : "OBJECTIVE / EXIT DOOR OPENING"
-        : `OBJECTIVE / ALIGN ELEMENTAL LOCKS ${activeLocks}/3`,
+        ? "Great job! Walk to the green exit!"
+        : "Try the mirror, or tap Hint!",
       30,
       55
     );
@@ -2621,7 +2645,6 @@
       ctx.fillText(lock.name, x + 12, 90);
     });
     drawSelectedPuzzleObjectInfo();
-    drawSlagFeedback();
   }
 
   function drawSelectedPuzzleObjectInfo() {
@@ -2655,7 +2678,7 @@
       ctx.fillText(`MIRROR ${mirrorNumber} / ${mirror.targetRotation}°`, 808, 108);
       ctx.fillStyle = "#b9bbb3";
       ctx.font = "8px monospace";
-      ctx.fillText("E ROTATES 45° WHEN NEAR", 808, 121);
+      ctx.fillText("E FLIPS THE MIRROR", 808, 121);
     } else if (filter) {
       ctx.fillStyle = filter.color;
       ctx.fillRect(787, 97, 8, 24);
@@ -2668,9 +2691,9 @@
     } else {
       ctx.fillStyle = "#8b928f";
       ctx.font = "700 9px monospace";
-      ctx.fillText("NO MIRROR OR FILTER SELECTED", 787, 108);
+      ctx.fillText("WALK CLOSE, THEN PRESS E", 787, 108);
       ctx.font = "8px monospace";
-      ctx.fillText("CLICK AN OBJECT TO INSPECT", 787, 121);
+      ctx.fillText("OR TAP HINT FOR HELP", 787, 121);
     }
     ctx.fillStyle = feedback.color;
     ctx.font = "700 7px monospace";
@@ -3162,128 +3185,37 @@
   }
 
   function drawLevel2Hud() {
-    const driver = getGearById("gear-a");
-    const driven = getGearById("gear-b");
-    const stepProgress = gearStates.driverSteps / gearStates.stepsToRelease;
-    const selectedMirror = getSelectedLevel2Mirror();
     ctx.fillStyle = "rgba(11,14,15,.86)";
-    ctx.fillRect(18, 18, 366, 150);
+    ctx.fillRect(18, 18, 330, 100);
     ctx.strokeStyle = "rgba(225,165,83,.68)";
-    ctx.strokeRect(18.5, 18.5, 365, 149);
+    ctx.strokeRect(18.5, 18.5, 329, 99);
     ctx.textAlign = "left";
-    ctx.fillStyle = "#f0bf68";
-    ctx.font = "700 10px monospace";
-    ctx.fillText("LEVEL 2 / THE MECHANICAL SMELTING CORE", 30, 38);
     const gateReleased = gearStates.gateReleasedAt !== null;
-    ctx.fillStyle = gateReleased ? "#a5df9a" : "#d6d3c9";
-    ctx.font = "700 8px monospace";
-    ctx.fillText(
-      gateReleased
-        ? "OBJECTIVE / EXIT OPEN / MOVE RIGHT"
-        : gearStates.mechanismUnlocked
-          ? ringStates.lightAligned
-            ? "OBJECTIVE / HOLD ALL FOUR COLOR BEAMS ON THEIR LOCKS"
-            : "OBJECTIVE / ALIGN FOUR COLOR BEAMS WITH THE LOCKS"
-          : `OBJECTIVE / TURN GEAR A TO ALIGN GEAR B ${gearStates.driverSteps}/${gearStates.stepsToRelease}`,
-      30,
-      56
-    );
-    ctx.fillStyle = "#394142";
-    ctx.fillRect(30, 68, 308, 7);
-    ctx.fillStyle = gateReleased ? "#89d79b" : gearStates.mechanismUnlocked ? "#d6bd78" : "#d6934d";
-    ctx.fillRect(30, 68, 308 * stepProgress, 7);
-    ctx.fillStyle = "#aeb7b2";
-    ctx.font = "8px monospace";
-    const feedback = gearStates.feedbackUntil > gameState.elapsed
-      ? gearStates.feedback
-      : ringStates.lightAligned ? "LIGHT ROUTE / ALL FOUR RECEIVERS ALIGNED"
-        : gearStates.synchronized ? "MESH STATUS / SYNCHRONIZED" : "MESH STATUS / CHECK ALIGNMENT";
-    ctx.fillText(feedback, 30, 93);
-    ringStates.beams.forEach((beam, index) => {
-      const x = 30 + index * 82;
-      const beamStatus = {
-        ALIGNED: "ALIGNED",
-        "WRONG ROUTE": "WRONG",
-        REFLECTING: "REFLECT",
-        WAITING: "WAITING",
-        OFF: "OFF"
-      }[beam.status] || "WAITING";
-      ctx.fillStyle = beam.color;
-      ctx.beginPath();
-      ctx.arc(x + 4, 117, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = beam.routeAligned ? beam.color : beam.status === "WRONG ROUTE" ? "#ff9588" : "#aeb7b2";
-      ctx.font = "700 8px monospace";
-      ctx.fillText(`${beam.id.toUpperCase()} / ${beamStatus}`, x + 12, 120);
-    });
+    const levelName = gameState.screen === "level3" ? "LEVEL 3 / FINAL ROOM" : "LEVEL 2 / EASY GEARS";
+    ctx.fillStyle = "#f0bf68";
+    ctx.font = "700 12px monospace";
+    ctx.fillText(levelName, 30, 39);
+    ctx.fillStyle = gateReleased ? "#a5df9a" : "#f4ead1";
+    ctx.font = "700 10px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(gateReleased ? "The door is open! Walk right!" : "Turn a gear, or tap Hint!", 30, 59);
     level2ElementalLockStates.forEach((lock, index) => {
-      const x = 30 + index * 82;
-      const wrongFlash = !lock.active && lock.wrongColorUntil > gameState.elapsed;
-      const status = lock.active
-        ? "OPEN"
-        : wrongFlash
-          ? `WRONG ${lock.wrongColorName}`
-          : `${Math.round(lock.progress * 100)}%`;
-      ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff9588" : "#c1c8c0";
+      const x = 38 + index * 73;
+      ctx.fillStyle = lock.active ? "#b9ed9a" : lock.requiredColor;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = lock.active ? 13 : 4;
+      ctx.beginPath();
+      ctx.arc(x, 87, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#182022";
+      ctx.font = "800 10px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(lock.active ? "✓" : lock.symbol, x, 91);
+      ctx.fillStyle = "#f4ead1";
       ctx.font = "700 8px monospace";
-      ctx.fillText(`${lock.element} / ${status}`, x, 143);
-      ctx.fillStyle = "#394142";
-      ctx.fillRect(x, 151, 72, 4);
-      ctx.fillStyle = lock.active ? "#b9ed9a" : wrongFlash ? "#ff554f" : lock.requiredColor;
-      ctx.fillRect(x, 151, 72 * lock.progress, 4);
+      ctx.fillText(lock.element, x + 19, 90);
     });
-
-    const ringA = ringStates.rings[0];
-    const ringB = ringStates.rings[1];
-    const driverStatus = Math.abs(driver.speed) > 0.01
-      ? "TURNING"
-      : gearStates.mechanismUnlocked ? "ALIGNED" : driver.active ? "READY" : "IDLE";
-    const drivenStatus = Math.abs(driven.speed) > 0.01
-      ? "COUNTER-TURNING"
-      : gearStates.mechanismUnlocked ? "ALIGNED" : driven.active ? "MESHED" : "IDLE";
-    ctx.fillStyle = "rgba(11,14,15,.84)";
-    ctx.fillRect(710, 74, 272, 140);
-    ctx.strokeStyle = gearStates.synchronized ? "rgba(120,174,157,.64)" : "rgba(240,110,87,.8)";
-    ctx.strokeRect(710.5, 74.5, 271, 139);
-    ctx.fillStyle = "#e2d5bd";
-    ctx.font = "700 8px monospace";
-    ctx.fillText(`GEAR A ↻ ${Math.round(driver.speed)}°/s / RING A ${Math.round((ringA.rotation % 360 + 360) % 360)}°`, 724, 94);
-    ctx.fillText(`GEAR B ↺ ${Math.round(driven.speed)}°/s / RING B ${Math.round((ringB.rotation % 360 + 360) % 360)}°`, 724, 112);
-    ctx.fillStyle = "#aeb7b2";
-    ctx.font = "8px monospace";
-    ctx.fillText(
-      `A ${driverStatus} / B ${drivenStatus} / RATIO ${driver.teeth}:${driven.teeth} / MESH ${gearStates.synchronized ? "OK" : "ERROR"}`,
-      724,
-      130
-    );
-    ctx.fillText(`RING A / ${ringA.alignmentStatus}`, 724, 149);
-    ctx.fillText(`RING B / ${ringB.alignmentStatus}`, 724, 165);
-    ctx.fillStyle = selectedMirror ? "#ffe39b" : "#aeb7b2";
-    ctx.fillText(
-      selectedMirror
-        ? `SELECTED / ${selectedMirror.id.replace("ring-", "").replace("-mirror", "").toUpperCase()} / ${Math.round((selectedMirror.rotation % 360 + 360) % 360)}°`
-        : "SELECT MIRROR / CLICK TO TUNE",
-      724,
-      187
-    );
-    const mirrorBeams = selectedMirror
-      ? ringStates.beams.filter((beam) => beam.hitMirrorIds.includes(selectedMirror.id))
-      : ringStates.beams;
-    ctx.fillStyle = "#aeb7b2";
-    ctx.fillText(selectedMirror ? "MIRROR BEAMS /" : "BEAM COLORS /", 724, 202);
-    if (mirrorBeams.length) {
-      mirrorBeams.forEach((beam, index) => {
-        const x = 814 + index * 26;
-        ctx.fillStyle = beam.color;
-        ctx.beginPath();
-        ctx.arc(x + 3, 199, 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillText(beam.id[0].toUpperCase(), x + 10, 202);
-      });
-    } else {
-      ctx.fillStyle = "#ff9588";
-      ctx.fillText("NO BEAM", 814, 202);
-    }
+    ctx.textAlign = "left";
   }
 
   function renderGame() {
@@ -3585,29 +3517,14 @@
       gameState.goalMessage = "Great job! The door is open! Walk to the green exit!";
       playSound("lock");
     } else if (isGearRoom()) {
+      gameState.assistActive = true;
       gearStates.mechanismUnlocked = true;
       gearStates.driverSteps = gearStates.stepsToRelease;
       gearStates.gears.forEach((gear) => {
         gear.active = true;
         gear.speed = 0;
       });
-      ringStates.beams.forEach((beam) => {
-        const receiver = ringStates.receivers.find((item) => item.id === beam.receiverId);
-        if (!receiver) return;
-        beam.segments = [{ start: { ...beam.source }, end: { ...receiver.position }, color: beam.color }];
-        beam.hitMirrorIds = [...beam.requiredMirrorIds];
-        beam.receiverHit = true;
-        beam.routeAligned = true;
-        beam.status = "ALIGNED";
-        receiver.beamDetected = true;
-        receiver.active = true;
-      });
-      ringStates.lightAligned = true;
-      level2ElementalLockStates.forEach((lock) => {
-        lock.active = true;
-        lock.progress = 1;
-        lock.activatedAt = gameState.elapsed;
-      });
+      applyLevel2HintRoute();
       gearStates.gateReleasedAt = gameState.elapsed - LEVEL2_GATE_OPEN_DURATION;
       level2SlagObstacleStates.forEach((obstacle) => { obstacle.active = false; });
       gameState.goalMessage = "Great job! The door is open! Follow the green arrow!";
