@@ -508,3 +508,176 @@ button.level-card:hover, button.level-card:focus-visible { border-color: #e4a957
   .game-shell { width: min(76vw, calc((100vh - 45px) * 5 / 3)); margin: 8px auto; }
   .keyboard-hint { margin-top: 8px; }
 }
+
+/* Friendly, always-visible controls and next-step prompts. */
+body {
+  background: radial-gradient(ellipse at 50% 45%, rgba(255, 190, 62, .2), transparent 60%), #203a3b;
+}
+
+.game-frame {
+  border: 3px solid #8bd76c;
+  border-radius: 18px;
+  background: #254445;
+  box-shadow: 0 16px 55px rgba(0, 0, 0, .35), 0 0 0 5px rgba(180, 239, 129, .18);
+}
+
+.level-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.level-panel { max-height: 92%; overflow-y: auto; }
+.level-card {
+  min-height: 150px;
+  border: 2px solid #83c75c;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #365f53, #294a49);
+  color: #fff8d8;
+}
+.level-card.locked { border-color: #8b9b76; }
+.level-status { color: #dbff93; }
+.locked .level-status { color: #e2dfbd; }
+.level-card small { color: #e1edcf; }
+
+.screen-playing, .screen-level2, .screen-level3 { pointer-events: none; }
+.screen-playing > *, .screen-level2 > *, .screen-level3 > * { pointer-events: auto; }
+
+.goal-message {
+  position: absolute;
+  top: 58px;
+  left: 40%;
+  z-index: 2;
+  width: min(43%, 420px);
+  padding: 11px 15px;
+  border: 2px solid #ffe477;
+  border-radius: 15px;
+  background: rgba(37, 77, 67, .96);
+  box-shadow: 0 0 20px rgba(255, 229, 91, .55);
+  color: #fff9d8;
+  font-size: clamp(12px, 1.7vw, 17px);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.hint-button, .restart-puzzle-button {
+  position: absolute;
+  bottom: 14px;
+  z-index: 3;
+  min-height: 54px;
+  padding: 0 19px;
+  border: 2px solid #fff3a1;
+  border-radius: 16px;
+  background: #78c84d;
+  box-shadow: 0 4px 0 #36783e, 0 0 17px rgba(194, 255, 102, .52);
+  color: #153b2a;
+  font: 800 clamp(12px, 1.5vw, 16px) "Segoe UI", Arial, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.hint-button { left: 14px; }
+.restart-puzzle-button {
+  left: 145px;
+  border-color: #d3efff;
+  background: #79caf5;
+  box-shadow: 0 4px 0 #367da7, 0 0 17px rgba(140, 218, 255, .4);
+  color: #16384c;
+}
+.hint-button:hover, .restart-puzzle-button:hover,
+.hint-button:focus-visible, .restart-puzzle-button:focus-visible {
+  filter: brightness(1.12);
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.touch-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-directions {
+  display: flex;
+  gap: 8px;
+}
+
+.touch-directions button, .touch-use {
+  width: 68px;
+  height: 62px;
+  border: 3px solid #fff0a1;
+  border-radius: 17px;
+  background: #3b9164;
+  box-shadow: 0 5px 0 #245d48, 0 0 18px rgba(174, 255, 125, .42);
+  color: #fffde1;
+  font-size: 30px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.touch-use {
+  width: 78px;
+  background: #ffcf52;
+  box-shadow: 0 5px 0 #a96d22, 0 0 18px rgba(255, 225, 102, .56);
+  color: #493416;
+  font-size: 23px;
+}
+
+.touch-directions button:active, .touch-use:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #245d48;
+}
+
+.interaction-panel {
+  bottom: 82px;
+  left: 14px;
+  max-width: 36%;
+  border-radius: 12px;
+  background: rgba(37, 77, 67, .94);
+  color: #fff5cf;
+}
+
+.keyboard-hint {
+  color: #e6f4ce;
+  font-size: 13px;
+  font-weight: 700;
+}
+.keyboard-hint span { color: #fff0a4; }
+
+@media (max-width: 700px) {
+  .game-shell { width: calc(100vw - 12px); margin: 6px auto; }
+  .game-frame { border-radius: 12px; }
+  .level-cards { grid-template-columns: 1fr; gap: 7px; }
+  .level-card { min-height: 96px; padding: 8px; }
+  .level-number { font-size: 20px; }
+  .level-status { margin: 2px 0 5px; }
+  .game-message { max-width: 70%; }
+  .goal-message {
+    top: 38px;
+    left: 34%;
+    width: 62%;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .touch-controls { right: 7px; bottom: 7px; gap: 6px; }
+  .touch-directions { gap: 5px; }
+  .touch-directions button, .touch-use {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    font-size: 25px;
+  }
+  .touch-use { width: 60px; font-size: 19px; }
+  .hint-button, .restart-puzzle-button {
+    bottom: 7px;
+    min-height: 48px;
+    padding: 0 10px;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+  .hint-button { left: 7px; }
+  .restart-puzzle-button { left: 100px; }
+  .interaction-panel { display: none; }
+}

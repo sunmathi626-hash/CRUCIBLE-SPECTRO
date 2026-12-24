@@ -737,6 +737,7 @@
     level2SlagObstacleStates.forEach((obstacle) => {
       obstacle.x = obstacle.initialPosition.x;
       obstacle.y = obstacle.initialPosition.y;
+      obstacle.active = true;
       obstacle.direction = obstacle.initialDirection;
       obstacle.phase = "warning";
       obstacle.warningRemaining = obstacle.initialWarning;
@@ -3350,7 +3351,7 @@
           <div class="menu-actions">
             <button class="ui-button primary" data-action="start">Start Game <span>→</span></button>
             <button class="ui-button" data-action="instructions">Instructions <span>＋</span></button>
-            <button class="ui-button" data-action="levels">Level Selection <span>${level2Unlocked ? "02 / 02" : "01 / 02"}</span></button>
+            <button class="ui-button" data-action="levels">Choose a Level <span>${level3Unlocked ? "03 / 03" : level2Unlocked ? "02 / 03" : "01 / 03"}</span></button>
           </div>
           <div class="menu-foot"><span>▲</span> A NEW SHIFT AWAITS <span>▲</span></div>
         </div>`;
@@ -3360,11 +3361,10 @@
           <p class="panel-kicker">LEVEL 1 / LIGHT ALIGNMENT CHAMBER</p>
           <h2>Route the light.</h2>
           <div class="instruction-list">
-            <div class="instruction-step"><span class="instruction-icon">↕</span><p><strong>MOVE</strong><span>Use the arrow keys or WASD. On a phone or tablet, use the arrows on the screen.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">◇</span><p><strong>TURN MIRRORS</strong><span>Tap or click a mirror to choose it. Walk close, then press E or Space, or tap USE.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">◈</span><p><strong>CHANGE COLORS</strong><span>Choose a colored filter, walk close, then press E or Space, or tap USE.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>TURN ON THE LIGHT</strong><span>Go to the lamp on the left and press E or Space, or tap USE.</span></p></div>
-            <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>OPEN THE DOOR</strong><span>Send red light to Fire, blue to Water, and yellow to Earth. Then walk to the exit.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">←→</span><p><strong>MOVE</strong><span>Press the left and right arrows. You can also tap the big arrow buttons.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">E</span><p><strong>USE</strong><span>Walk close to a mirror, light, or gear. Press E once.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">💡</span><p><strong>NEED HELP?</strong><span>Tap Hint any time to open the locks for you.</span></p></div>
+            <div class="instruction-step"><span class="instruction-icon">↻</span><p><strong>START AGAIN</strong><span>Tap Restart Puzzle whenever you want.</span></p></div>
           </div>
           <p class="small-note">Glowing hot spots are obstacles. Take your time, and use Pause whenever you need a break.</p>
           <button class="ui-button primary compact" data-action="back">Back to Menu <span>↩</span></button>
@@ -3373,21 +3373,31 @@
       const level2Card = level2Unlocked
         ? `<button class="level-card unlocked" data-action="level2" aria-label="Enter Level 2, The Mechanical Smelting Core">
             <span class="level-number">02</span><span class="level-status">● UNLOCKED</span>
-            <strong>The Mechanical Smelting Core</strong><small>Drive the linked rings to route light and release the gate.</small><span class="card-arrow">OPEN SECTOR →</span>
+            <strong>The Mechanical Smelting Core</strong><small>Turn the gears and follow the lights.</small><span class="card-arrow">PLAY LEVEL →</span>
           </button>`
         : `<div class="level-card locked" aria-label="Level 2 locked">
             <span class="level-number">02</span><span class="level-status">▣ LOCKED</span>
-            <strong>The Mechanical Smelting Core</strong><small>Finish the first shift to unlock.</small><span class="card-arrow">LOCKED</span>
+            <strong>The Mechanical Smelting Core</strong><small>Finish Level 1 to unlock.</small><span class="card-arrow">LOCKED</span>
+          </div>`;
+      const level3Card = level3Unlocked
+        ? `<button class="level-card unlocked" data-action="level3" aria-label="Enter Level 3, The Final Smelting Hall">
+            <span class="level-number">03</span><span class="level-status">● UNLOCKED</span>
+            <strong>The Final Smelting Hall</strong><small>Follow the bright path to the big green exit.</small><span class="card-arrow">PLAY LEVEL →</span>
+          </button>`
+        : `<div class="level-card locked" aria-label="Level 3 locked">
+            <span class="level-number">03</span><span class="level-status">▣ LOCKED</span>
+            <strong>The Final Smelting Hall</strong><small>Finish Level 2 to unlock.</small><span class="card-arrow">LOCKED</span>
           </div>`;
       screenUi.innerHTML = `
         <section class="level-panel">
-          <p class="panel-kicker">CHOOSE YOUR NEXT SHIFT</p>
+          <p class="panel-kicker">CHOOSE A LEVEL · EARN A STAR FOR EACH ONE</p>
           <div class="level-cards">
             <button class="level-card unlocked" data-action="start" aria-label="Start Level 1, The Light Alignment Chamber">
               <span class="level-number">01</span><span class="level-status">● UNLOCKED</span>
               <strong>The Light Alignment Chamber</strong><small>Align the beam to open the exit.</small><span class="card-arrow">ENTER HALL →</span>
             </button>
             ${level2Card}
+            ${level3Card}
           </div>
           <button class="ui-button compact" data-action="back">Back to Menu <span>↩</span></button>
         </section>`;
@@ -3397,28 +3407,25 @@
           <div class="completion-seal" aria-hidden="true">✓</div>
           <p class="panel-kicker">SHIFT COMPLETE / LEVEL 1</p>
           <h2>The Light Alignment Chamber</h2>
-          <p class="completion-copy">All three elemental locks are aligned, and you made it through the exit. Level 2 is now unlocked.</p>
+          <p class="completion-copy">You did it! Level 2 is now open. You earned a star!</p>
           <div class="completion-actions">
-            <button class="ui-button primary" data-action="continue-level2">Continue to Level 2 <span>→</span></button>
+            <button class="ui-button primary" data-action="continue-level2">Play Level 2 <span>→</span></button>
             <button class="ui-button" data-action="replay-level1">Replay Level 1 <span>↻</span></button>
             <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
           </div>
         </section>`;
-    } else if (gameState.screen === "level2") {
+    } else if (gameState.screen === "level2" || gameState.screen === "level3") {
       screenUi.innerHTML = `
         <div class="game-message">
-          <span class="live-dot"></span><span>LEVEL 2 / THE MECHANICAL SMELTING CORE</span>
+        <span class="live-dot"></span><span>${gameState.screen === "level2" ? "LEVEL 2 / EASY GEARS" : "LEVEL 3 / FINAL SMELTING HALL"}</span>
           ${getSoundToggleMarkup()}
-          <button class="help-button" data-action="level2-help" aria-label="Level 2 instructions" title="Instructions">?</button>
           <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
-          <button class="restart-button" data-action="restart-level2" aria-label="Restart Level 2" title="Restart">↻</button>
+        <button class="restart-button" data-action="restart-level" aria-label="Restart Puzzle" title="Restart Puzzle">↻</button>
         </div>
-        <div class="movement-panel">
-          <span class="movement-label">MOVE</span>
-          <span class="movement-keys wasd-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
-          <span class="movement-divider">or</span>
-          <span class="movement-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
-        </div>`;
+      <div class="goal-message" role="status">${gameState.goalMessage}</div>
+      <button class="hint-button" data-action="hint">💡 Hint</button>
+      <button class="restart-puzzle-button" data-action="restart-level">↻ Restart Puzzle</button>`;
+    screenUi.insertAdjacentHTML("beforeend", getTouchControlsMarkup());
       screenUi.insertAdjacentHTML("beforeend", `
         <div class="interaction-panel">
           <kbd>E</kbd>
@@ -3440,7 +3447,7 @@
                 <div class="instruction-step"><span class="instruction-icon">✦</span><p><strong>GUIDE THE LIGHT</strong><span>Send red to Fire, blue to Water, yellow to Earth, and green to Air.</span></p></div>
                 <div class="instruction-step"><span class="instruction-icon">●</span><p><strong>FIND THE EXIT</strong><span>When all four locks say OPEN, walk right through the gate.</span></p></div>
               </div>
-              <p class="small-note">Take your time. The hint at the bottom of the screen tells you what you can do next.</p>
+              <p class="small-note">Press E once by the gears. If you need help, tap Hint.</p>
               <button class="ui-button primary compact" data-action="close-level2-help">Back to game <span>↩</span></button>
             </section>
           </div>`);
@@ -3451,9 +3458,23 @@
           <div class="completion-seal" aria-hidden="true">✓</div>
           <p class="panel-kicker">SHIFT COMPLETE / LEVEL 2</p>
           <h2>The Mechanical Smelting Core</h2>
-          <p class="completion-copy">You aligned all four elemental locks and crossed the open exit. The foundry is stable.</p>
+          <p class="completion-copy">Great work! You earned a star. The final room is open!</p>
           <div class="completion-actions">
-            <button class="ui-button primary" data-action="replay-level2">Replay Level 2 <span>↻</span></button>
+            <button class="ui-button primary" data-action="continue-level3">Play Level 3 <span>→</span></button>
+            <button class="ui-button" data-action="replay-level2">Replay Level 2 <span>↻</span></button>
+            <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
+          </div>
+        </section>`;
+    } else if (gameState.screen === "level3-complete") {
+      screenUi.innerHTML = `
+        <section class="completion-panel">
+          <div class="completion-seal" aria-hidden="true">★</div>
+          <p class="panel-kicker">YOU DID IT / ALL 3 LEVELS</p>
+          <h2>The Foundry is Smiling!</h2>
+          <p class="completion-copy">You opened every door and finished your adventure. You earned three stars!</p>
+          <div class="completion-actions">
+            <button class="ui-button primary" data-action="replay-level3">Play Again <span>↻</span></button>
+            <button class="ui-button" data-action="levels">Choose a Level <span>☆</span></button>
             <button class="ui-button" data-action="menu">Return to Menu <span>⌂</span></button>
           </div>
         </section>`;
@@ -3472,17 +3493,14 @@
     } else {
       screenUi.innerHTML = `
         <div class="game-message">
-          <span class="live-dot"></span><span>SHIFT IN PROGRESS</span>
+          <span class="live-dot"></span><span>LEVEL 1 / LIGHT AND MIRRORS</span>
           ${getSoundToggleMarkup()}
           <button class="pause-button" data-action="pause" aria-label="Pause game" title="Pause">Ⅱ</button>
-          <button class="restart-button" data-action="restart" aria-label="Restart level" title="Restart">↻</button>
+          <button class="restart-button" data-action="restart-level" aria-label="Restart Puzzle" title="Restart Puzzle">↻</button>
         </div>
-        <div class="movement-panel">
-          <span class="movement-label">MOVE</span>
-          <span class="movement-keys wasd-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
-          <span class="movement-divider">or</span>
-          <span class="movement-keys"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
-        </div>`;
+        <div class="goal-message" role="status">${gameState.goalMessage}</div>
+        <button class="hint-button" data-action="hint">💡 Hint</button>
+        <button class="restart-puzzle-button" data-action="restart-level">↻ Restart Puzzle</button>`;
       screenUi.insertAdjacentHTML("beforeend", `
         <div class="interaction-panel">
           <kbd>E</kbd>
@@ -3492,7 +3510,7 @@
       emitterInstructionElement = screenUi.querySelector(".emitter-instruction");
       updateInteractionPrompt();
     }
-    if (gameState.screen !== "playing" && gameState.screen !== "level2") {
+    if (gameState.screen !== "playing" && gameState.screen !== "level2" && gameState.screen !== "level3") {
       screenUi.insertAdjacentHTML("beforeend", getSoundToggleMarkup("sound-toggle-floating"));
     }
   }
@@ -3605,7 +3623,7 @@
       startLevel2();
     } else if (action === "level3" || action === "replay-level3") {
       startLevel3();
-    } else if (action === "pause" && (gameState.screen === "playing" || gameState.screen === "level2")) {
+    } else if (action === "pause" && (gameState.screen === "playing" || isGearRoom())) {
       gameState.pausedScreen = gameState.screen;
       gameState.screen = "paused";
       gameState.keys.clear();
@@ -3639,6 +3657,7 @@
     gameState.lastFrame = timestamp;
     if (gameState.screen !== "paused" &&
         gameState.screen !== "level2-complete" &&
+        gameState.screen !== "level3-complete" &&
         !gameState.level2HelpOpen) updateGame(deltaSeconds);
     renderGame();
     requestAnimationFrame(gameLoop);
@@ -3653,7 +3672,7 @@
   });
   screenUi.addEventListener("pointerdown", (event) => {
     const button = event.target.closest("[data-move]");
-    if (!button || (gameState.screen !== "playing" && gameState.screen !== "level2")) return;
+    if (!button || (gameState.screen !== "playing" && !isGearRoom())) return;
     event.preventDefault();
     gameState.keys.add(button.dataset.move);
     button.setPointerCapture(event.pointerId);
@@ -3667,14 +3686,14 @@
   screenUi.addEventListener("lostpointercapture", releaseTouchDirection);
   canvas.addEventListener("click", (event) => {
     const point = getCanvasPoint(event);
-    if (gameState.screen === "level2") {
+    if (isGearRoom()) {
       selectLevel2MirrorAt(point);
       return;
     }
     if (gameState.screen === "playing") selectPuzzleObjectAt(point);
   });
   canvas.addEventListener("mousemove", (event) => {
-    if (gameState.screen === "level2") {
+    if (isGearRoom()) {
       canvas.style.cursor = getLevel2MirrorAt(getCanvasPoint(event)) ? "pointer" : "default";
       return;
     }
@@ -3687,15 +3706,17 @@
   });
   window.addEventListener("keydown", (event) => {
     if (gameState.level2HelpOpen && event.key !== "Escape") {
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) event.preventDefault();
+      if (["ArrowLeft", "ArrowRight"].includes(event.key)) event.preventDefault();
       return;
     }
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    gameState.keys.add(key);
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-    if ((key === "e" || event.key === " ") && !event.repeat &&
-        (gameState.screen === "playing" || gameState.screen === "level2")) {
-      const interacted = gameState.screen === "level2"
+    if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      gameState.keys.add(key);
+      event.preventDefault();
+    }
+    if (key === "e" && !event.repeat &&
+        (gameState.screen === "playing" || isGearRoom())) {
+      const interacted = isGearRoom()
         ? interactWithLevel2Object()
         : interactWithNearbyObject();
       if (interacted) event.preventDefault();
@@ -3703,7 +3724,7 @@
     if (event.key === "Escape") {
       if (gameState.level2HelpOpen) handleAction("close-level2-help");
       else if (gameState.screen === "playing") handleAction("pause");
-      else if (gameState.screen === "level2") handleAction("pause");
+      else if (isGearRoom()) handleAction("pause");
       else if (gameState.screen === "paused") handleAction("resume");
       else if (gameState.screen !== "menu") handleAction("menu");
     }
