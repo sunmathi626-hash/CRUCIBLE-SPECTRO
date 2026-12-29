@@ -14,6 +14,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Digit1") rotateSpectroscopeRing(0);
   if (e.code === "Digit2") rotateSpectroscopeRing(1);
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
+  if (e.code === "Digit4") rotateSpectroscopeRing(3);
   if (e.code === "KeyQ") rotateCoupledGear(0);
   if (e.code === "KeyE") {
     if (isNearSpectroscope()) {
@@ -154,25 +155,17 @@ function loadLevel(levelNum) {
       lock.unlocked = idx >= 2; // Only Fe and Cu active for Level 1
       lock.feedback = null;
       lock.feedbackTimer = 0;
-      // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
-    const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
-    const btnW = 190;
-    const btnH = 38;
-    if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
-    }
-  }
-});
+    });
     puzzleState.totalLocks = 2;
     activeElementIndex = 0;
 
     // Easy starting ring offsets (1-2 clicks from alignment)
-    spectroscope.rings[0].angle = Math.PI * 0.25;
-    spectroscope.rings[1].angle = Math.PI * 1.75;
-    spectroscope.rings[2].angle = Math.PI * 0.25;
-    spectroscope.rings.forEach((r) => (r.displayAngle = r.angle));
+    spectroscope.rings = [
+      { radius: 56, angle: Math.PI * 0.25, displayAngle: Math.PI * 0.25, targetAngle: 0, color: "#ff7b00" },
+      { radius: 40, angle: Math.PI * 1.75, displayAngle: Math.PI * 1.75, targetAngle: 0, color: "#38bdf8" },
+      { radius: 24, angle: Math.PI * 0.25, displayAngle: Math.PI * 0.25, targetAngle: 0, color: "#a855f7" },
+    ];
+    spectroscope.gears[1].coupledRings = [1, 2];
     spectroscope.solved = false;
 
     setPuzzleFeedback(
@@ -181,32 +174,25 @@ function loadLevel(levelNum) {
       4.5
     );
   } else if (levelNum === 2) {
-    // Level 2: All 4 elemental locks (Fe, Cu, Na, Ti)
+    // Level 2: 4 spectroscope rings & all 4 elemental locks (Fe, Cu, Na, Ti)
     elementLocks.forEach((lock) => {
       lock.unlocked = false;
       lock.feedback = null;
       lock.feedbackTimer = 0;
-      // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
-    const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
-    const btnW = 190;
-    const btnH = 38;
-    if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
-    }
-  }
-});
+    });
     puzzleState.totalLocks = 4;
     activeElementIndex = 0;
 
-    spectroscope.rings[0].angle = Math.PI * 0.5;
-    spectroscope.rings[1].angle = Math.PI * 1.25;
-    spectroscope.rings[2].angle = Math.PI * 0.75;
-    spectroscope.rings.forEach((r) => (r.displayAngle = r.angle));
+    spectroscope.rings = [
+      { radius: 66, angle: Math.PI * 0.5, displayAngle: Math.PI * 0.5, targetAngle: 0, color: "#ec4899" },
+      { radius: 52, angle: Math.PI * 1.5, displayAngle: Math.PI * 1.5, targetAngle: 0, color: "#ff7b00" },
+      { radius: 38, angle: Math.PI * 0.25, displayAngle: Math.PI * 0.25, targetAngle: 0, color: "#38bdf8" },
+      { radius: 24, angle: Math.PI * 1.75, displayAngle: Math.PI * 1.75, targetAngle: 0, color: "#a855f7" },
+    ];
+    spectroscope.gears[1].coupledRings = [1, 2, 3];
     spectroscope.solved = false;
 
-    setPuzzleFeedback("Level 2: Match all 4 elemental locks (Fe, Cu, Na, Ti)!", "#facc15", 4.0);
+    setPuzzleFeedback("Level 2: Align all 4 rings (1-4 or click) to unlock Fe, Cu, Na & Ti!", "#facc15", 4.5);
   }
 }
 function cycleElementPattern() {
@@ -1666,7 +1652,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 19: Level Completion & Level 2", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 20: Level 2 (Multi-Ring Complexity)", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
