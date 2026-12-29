@@ -15,7 +15,20 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Digit2") rotateSpectroscopeRing(1);
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
   if (e.code === "KeyQ") rotateCoupledGear(0);
-  if (e.code === "KeyE") rotateCoupledGear(1);
+  if (e.code === "KeyE") {
+    if (isNearSpectroscope()) {
+      spectroscope.active = !spectroscope.active;
+      setPuzzleFeedback(
+        spectroscope.active
+          ? "Spectroscope active! Click rings/gears or press 1-3, then [Enter] to unlock."
+          : "Stepped back from spectroscope.",
+        "#38bdf8",
+        2.2
+      );
+    } else {
+      setPuzzleFeedback("Move closer to the central crucible and press [E] to interact.", "#facc15", 1.8);
+    }
+  }
   if (e.code === "Tab") {
     e.preventDefault();
     cycleElementPattern();
@@ -164,6 +177,7 @@ function updateElementLocks(deltaTime) {
 const spectroscope = {
   x: GAME_WIDTH / 2,
   y: 235,
+  active: false,
   hoverRing: -1,
   hoverGear: -1,
   solved: false,
@@ -177,6 +191,10 @@ const spectroscope = {
     { x: GAME_WIDTH / 2 + 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [1, 2], label: "E" },
   ],
 };
+
+function isNearSpectroscope() {
+  return Math.hypot(player.x - spectroscope.x, player.y - 348) < 95;
+}
 
 function checkSpectroscopeSolved() {
   spectroscope.solved = spectroscope.rings.every(
@@ -272,6 +290,19 @@ canvas.addEventListener("click", (e) => {
   spectroscope.gears.forEach((gear, idx) => {
     if (Math.hypot(pos.x - gear.x, pos.y - gear.y) <= gear.radius + 6) {
       rotateCoupledGear(idx);
+    }
+  });
+
+  // Allow clicking element locks directly to select them
+  const startX = GAME_WIDTH / 2 - 110;
+  const lockY = 30;
+  const boxW = 48;
+  const boxH = 34;
+  const gap = 10;
+  elementLocks.forEach((lock, idx) => {
+    const bx = startX + idx * (boxW + gap);
+    if (pos.x >= bx && pos.x <= bx + boxW && pos.y >= lockY && pos.y <= lockY + boxH) {
+      activeElementIndex = idx;
     }
   });
 });
@@ -1081,6 +1112,27 @@ function render() {
   drawPlayer();
   drawElementLocks();
 
+  // Proximity interaction prompt above player when near spectroscope station
+  if (isNearSpectroscope()) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    const promptText = spectroscope.active ? "[E] Close Station" : "[E] Interact with Spectroscope";
+    const pw = ctx.measureText(promptText).width + 16;
+    const px = player.x - pw / 2;
+    const py = player.y - 46;
+
+    ctx.fillStyle = "rgba(13, 17, 23, 0.88)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(px, py, pw, 22);
+    ctx.strokeRect(px, py, pw, 22);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(promptText, player.x, py + 15);
+    ctx.restore();
+  }
+
   // Title text
   ctx.save();
   ctx.textAlign = "center";
@@ -1096,7 +1148,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 14: Visual Feedback & Animations", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 15: Station Interaction & Beginner Controls", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
