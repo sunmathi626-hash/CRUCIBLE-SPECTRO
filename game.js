@@ -25,19 +25,26 @@ const spectroscope = {
   hoverRing: -1,
   solved: false,
   rings: [
-    { radius: 56, angle: Math.PI * 0.5, targetAngle: 0, color: "#ff7b00" },
-    { radius: 40, angle: Math.PI * 1.25, targetAngle: 0, color: "#38bdf8" },
-    { radius: 24, angle: Math.PI * 0.75, targetAngle: 0, color: "#a855f7" },
+    { radius: 56, angle: Math.PI * 0.5, displayAngle: Math.PI * 0.5, targetAngle: 0, color: "#ff7b00" },
+    { radius: 40, angle: Math.PI * 1.25, displayAngle: Math.PI * 1.25, targetAngle: 0, color: "#38bdf8" },
+    { radius: 24, angle: Math.PI * 0.75, displayAngle: Math.PI * 0.75, targetAngle: 0, color: "#a855f7" },
   ],
 };
 
-function rotateSpectroscopeRing(index) {
+function rotateSpectroscopeRing(index, dir = 1) {
   const ring = spectroscope.rings[index];
   if (!ring) return;
-  ring.angle = (ring.angle + Math.PI / 4) % (Math.PI * 2);
+  ring.angle += (Math.PI / 4) * dir;
   spectroscope.solved = spectroscope.rings.every(
     (r) => Math.abs(Math.sin((r.angle - r.targetAngle) / 2)) < 0.05
   );
+}
+
+function updateSpectroscope(deltaTime) {
+  const lerpSpeed = Math.min(1, deltaTime * 12);
+  spectroscope.rings.forEach((ring) => {
+    ring.displayAngle += (ring.angle - ring.displayAngle) * lerpSpeed;
+  });
 }
 
 function getCanvasCoords(e) {
@@ -210,6 +217,7 @@ function updatePlayer(deltaTime) {
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updatePlayer(deltaTime);
+  updateSpectroscope(deltaTime);
 }
 
 function drawBackgroundDetails() {
@@ -530,14 +538,45 @@ function drawSpectroscope() {
   ctx.closePath();
   ctx.fill();
 
-  // Interactive puzzle rings
+  // Interactive puzzle rings & travelling coloured light bands
   rings.forEach((ring, idx) => {
     const isAligned = Math.abs(Math.sin((ring.angle - ring.targetAngle) / 2)) < 0.05;
     const isHovered = hoverRing === idx;
 
+    // Draw coloured light band travelling from center through the ring's notch
+    const beamAngle = ring.displayAngle - Math.PI / 2;
+    const beamLength = isAligned ? 115 : 88;
+    const endX = x + Math.cos(beamAngle) * beamLength;
+    const endY = y + Math.sin(beamAngle) * beamLength;
+
+    ctx.save();
+    const bandGrad = ctx.createLinearGradient(x, y, endX, endY);
+    bandGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+    bandGrad.addColorStop(0.25, ring.color);
+    bandGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+    ctx.strokeStyle = bandGrad;
+    ctx.lineWidth = isAligned ? 6 : 4;
+    ctx.shadowColor = ring.color;
+    ctx.shadowBlur = isAligned ? 16 : 8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+
+    // Animated light pulse travelling outward along the band
+    const pulseT = (elapsedTime * 1.4 + idx * 0.33) % 1;
+    const px = x + Math.cos(beamAngle) * (16 + pulseT * (beamLength - 16));
+    const py = y + Math.sin(beamAngle) * (16 + pulseT * (beamLength - 16));
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(ring.angle);
+    ctx.rotate(ring.displayAngle);
 
     ctx.strokeStyle = isHovered ? "#ffffff" : isAligned ? "#22c55e" : ring.color;
     ctx.lineWidth = isHovered ? 6 : 4.5;
@@ -612,7 +651,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Molten Slag Spectroscope", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 07: Spectral Light Bands", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
