@@ -146,7 +146,7 @@ function setPuzzleFeedback(message, color, duration = 2.0) {
 
 function loadLevel(levelNum) {
   puzzleState.level = levelNum;
-  puzzleState.timer = 0;
+  puzzleState.timer = levelNum === 1 ? 90 : 120;
   puzzleState.unlockedCount = 0;
   puzzleState.completed = false;
 
@@ -246,7 +246,7 @@ function attemptUnlockElement() {
 
 function updateElementLocks(deltaTime) {
   if (!puzzleState.completed) {
-    puzzleState.timer += deltaTime;
+    puzzleState.timer = Math.max(0, puzzleState.timer - deltaTime);
   }
   elementLocks.forEach((lock) => {
     if (lock.feedbackTimer > 0) {
@@ -679,8 +679,9 @@ const slagCrustZones = [
 ];
 
 function updateSlagCrust(deltaTime) {
+  const speedMult = puzzleState.level === 2 ? 1.25 : 1.0;
   slagCrustZones.forEach((zone) => {
-    zone.timer -= deltaTime;
+    zone.timer -= deltaTime * speedMult;
     if (zone.timer <= 0) {
       if (zone.state === "clear") {
         zone.state = "warning";
@@ -1463,9 +1464,16 @@ function drawHUD() {
   ctx.fillStyle = "#38bdf8";
   ctx.fillText(`LEVEL ${puzzleState.level}`, 26, 24);
 
+  const isLowTime = puzzleState.timer <= 20 && !puzzleState.completed;
+  const timeFlash = isLowTime ? (Math.sin(elapsedTime * 10) + 1) * 0.5 : 0;
+
   ctx.textAlign = "right";
-  ctx.fillStyle = "#e2e8f0";
-  ctx.fillText(`TIME ${formatTimer(puzzleState.timer)}`, 216, 24);
+  ctx.fillStyle = isLowTime ? (timeFlash > 0.5 ? "#ef4444" : "#facc15") : "#e2e8f0";
+  ctx.fillText(
+    `${isLowTime ? "! " : ""}TIME ${formatTimer(puzzleState.timer)}`,
+    216,
+    24
+  );
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#facc15";
@@ -1776,7 +1784,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 24: Multi-Objective & Gear Sync", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 25: Countdown Timer & Intensity", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
