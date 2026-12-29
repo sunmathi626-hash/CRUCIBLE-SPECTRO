@@ -14,10 +14,69 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Digit1") rotateSpectroscopeRing(0);
   if (e.code === "Digit2") rotateSpectroscopeRing(1);
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
+  if (e.code === "Tab") {
+    e.preventDefault();
+    cycleElementPattern();
+  }
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
 });
+
+const elementPatterns = [
+  {
+    symbol: "Fe",
+    name: "Iron",
+    accent: "#f97316",
+    lines: [
+      { pos: 0.12, width: 2.5 },
+      { pos: 0.24, width: 1.5 },
+      { pos: 0.48, width: 3.0 },
+      { pos: 0.67, width: 2.0 },
+      { pos: 0.82, width: 2.5 },
+    ],
+  },
+  {
+    symbol: "Cu",
+    name: "Copper",
+    accent: "#22c55e",
+    lines: [
+      { pos: 0.18, width: 2.0 },
+      { pos: 0.52, width: 3.5 },
+      { pos: 0.58, width: 2.5 },
+      { pos: 0.89, width: 2.0 },
+    ],
+  },
+  {
+    symbol: "Na",
+    name: "Sodium",
+    accent: "#eab308",
+    lines: [
+      { pos: 0.32, width: 3.0 },
+      { pos: 0.35, width: 3.0 },
+      { pos: 0.74, width: 1.5 },
+    ],
+  },
+  {
+    symbol: "Ti",
+    name: "Titanium",
+    accent: "#38bdf8",
+    lines: [
+      { pos: 0.09, width: 2.0 },
+      { pos: 0.29, width: 2.5 },
+      { pos: 0.43, width: 1.5 },
+      { pos: 0.61, width: 2.0 },
+      { pos: 0.76, width: 3.0 },
+      { pos: 0.93, width: 2.0 },
+    ],
+  },
+];
+
+let activeElementIndex = 0;
+
+function cycleElementPattern() {
+  activeElementIndex = (activeElementIndex + 1) % elementPatterns.length;
+}
 
 const spectroscope = {
   x: GAME_WIDTH / 2,
@@ -630,19 +689,30 @@ function drawSpectroscope() {
 }
 
 function drawSpectralDispersionDisplay(cx, cy, solved) {
-  const dispW = 220;
-  const dispH = 26;
+  const dispW = 240;
+  const dispH = 22;
   const left = cx - dispW / 2;
   const top = cy - dispH / 2;
+  const element = elementPatterns[activeElementIndex];
 
   ctx.save();
 
-  // Spectrometer display housing
-  ctx.fillStyle = "#0d1117";
+  // Outer spectral matching interface panel
+  ctx.fillStyle = "rgba(13, 17, 23, 0.92)";
   ctx.strokeStyle = solved ? "#22c55e" : "#4b556b";
   ctx.lineWidth = 2;
-  ctx.fillRect(left - 4, top - 4, dispW + 8, dispH + 8);
-  ctx.strokeRect(left - 4, top - 4, dispW + 8, dispH + 8);
+  ctx.fillRect(left - 8, top - 18, dispW + 16, dispH * 2 + 42);
+  ctx.strokeRect(left - 8, top - 18, dispW + 16, dispH * 2 + 42);
+
+  // Header label
+  ctx.textAlign = "left";
+  ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText("LIVE SLAG SPECTRUM", left, top - 5);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = element.accent;
+  ctx.fillText(`[Tab] ${element.symbol} (${element.name})`, left + dispW, top - 5);
 
   // Dispersed visible spectrum gradient (red -> violet)
   const specGrad = ctx.createLinearGradient(left, top, left + dispW, top);
@@ -654,25 +724,35 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
   specGrad.addColorStop(0.84, "#3b82f6");
   specGrad.addColorStop(1.0, "#a855f7");
 
+  // 1. Live spectrum bar
   ctx.globalAlpha = solved ? 1.0 : 0.72;
   ctx.fillStyle = specGrad;
   ctx.fillRect(left, top, dispW, dispH);
   ctx.globalAlpha = 1.0;
 
-  // Absorption lines (dark vertical bands at characteristic wavelengths)
-  const absorptionLines = [
-    { pos: 0.14, width: 2.5, label: "Fe" },
-    { pos: 0.34, width: 3.0, label: "Na" },
-    { pos: 0.56, width: 2.0, label: "Cu" },
-    { pos: 0.78, width: 2.5, label: "Ti" },
-    { pos: 0.91, width: 2.0, label: "H" },
-  ];
-
-  const jitter = solved ? 0 : Math.sin(elapsedTime * 5) * 2.5;
-  ctx.fillStyle = "rgba(10, 12, 16, 0.9)";
-  absorptionLines.forEach((line) => {
+  const jitter = solved ? 0 : Math.sin(elapsedTime * 5) * 3;
+  ctx.fillStyle = "rgba(10, 12, 16, 0.92)";
+  element.lines.forEach((line) => {
     const lx = left + line.pos * dispW + jitter;
     ctx.fillRect(lx - line.width / 2, top, line.width, dispH);
+  });
+
+  // 2. Reference element pattern bar
+  const refTop = top + dispH + 14;
+  ctx.textAlign = "left";
+  ctx.font = "10px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillText(`REFERENCE PATTERN: ${element.name.toUpperCase()}`, left, refTop - 3);
+
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = specGrad;
+  ctx.fillRect(left, refTop, dispW, dispH - 6);
+  ctx.globalAlpha = 1.0;
+
+  ctx.fillStyle = "rgba(10, 12, 16, 0.95)";
+  element.lines.forEach((line) => {
+    const lx = left + line.pos * dispW;
+    ctx.fillRect(lx - line.width / 2, refTop, line.width, dispH - 6);
   });
 
   ctx.restore();
@@ -702,7 +782,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 08: Light Dispersion & Absorption", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 09: Element Absorption Patterns", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
