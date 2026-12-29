@@ -7,10 +7,24 @@ const GAME_TITLE = "CRUCIBLE SPECTROSCOE G1298";
 
 let lastTime = 0;
 let elapsedTime = 0;
+let gameScreen = "menu"; // "menu" | "howto" | "levels" | "playing" | "paused"
 
 const keys = {};
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
+
+  if (e.code === "Escape") {
+    if (gameScreen === "playing") {
+      gameScreen = "paused";
+    } else if (gameScreen === "paused") {
+      gameScreen = "playing";
+    } else if (gameScreen === "howto" || gameScreen === "levels") {
+      gameScreen = "menu";
+    }
+    return;
+  }
+
+  if (gameScreen !== "playing") return;
   if (e.code === "Digit1") rotateSpectroscopeRing(0);
   if (e.code === "Digit2") rotateSpectroscopeRing(1);
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
@@ -162,6 +176,26 @@ function setPuzzleFeedback(message, color, duration = 2.0) {
   puzzleState.feedbackMessage = message;
   puzzleState.feedbackColor = color;
   puzzleState.feedbackTimer = duration;
+}
+
+function resetAndStartLevel(levelNum) {
+  player.x = GAME_WIDTH / 2;
+  player.y = 385;
+  player.vx = 0;
+  player.vy = 0;
+  player.facing = 1;
+
+  slagCrustZones[0].state = "clear";
+  slagCrustZones[0].timer = 2.0;
+  slagCrustZones[1].state = "clear";
+  slagCrustZones[1].timer = 5.5;
+
+  spectroscope.active = false;
+  if (levelNum === 1) {
+    puzzleState.score = 0;
+  }
+  loadLevel(levelNum);
+  gameScreen = "playing";
 }
 
 function loadLevel(levelNum) {
@@ -549,6 +583,48 @@ canvas.addEventListener("mousemove", (e) => {
 
 canvas.addEventListener("click", (e) => {
   const pos = getCanvasCoords(e);
+
+  if (gameScreen === "menu") {
+    if (hitBtn(pos, GAME_WIDTH / 2 - 100, 220, 200, 40)) {
+      resetAndStartLevel(1);
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 100, 274, 200, 40)) {
+      gameScreen = "levels";
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 100, 328, 200, 40)) {
+      gameScreen = "howto";
+    }
+    return;
+  }
+
+  if (gameScreen === "levels") {
+    if (hitBtn(pos, GAME_WIDTH / 2 - 120, 220, 240, 40)) {
+      resetAndStartLevel(1);
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 120, 274, 240, 40)) {
+      puzzleState.score = 0;
+      resetAndStartLevel(2);
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 90, 340, 180, 36)) {
+      gameScreen = "menu";
+    }
+    return;
+  }
+
+  if (gameScreen === "howto") {
+    if (hitBtn(pos, GAME_WIDTH / 2 - 90, 380, 180, 36)) {
+      gameScreen = "menu";
+    }
+    return;
+  }
+
+  if (gameScreen === "paused") {
+    if (hitBtn(pos, GAME_WIDTH / 2 - 95, 220, 190, 38)) {
+      gameScreen = "playing";
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 95, 270, 190, 38)) {
+      resetAndStartLevel(puzzleState.level);
+    } else if (hitBtn(pos, GAME_WIDTH / 2 - 95, 320, 190, 38)) {
+      gameScreen = "menu";
+    }
+    return;
+  }
+
   const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
   spectroscope.rings.forEach((ring, idx) => {
     if (Math.abs(dist - ring.radius) < 8) {
@@ -819,6 +895,7 @@ function updateSlagCrust(deltaTime) {
 
 function update(deltaTime) {
   elapsedTime += deltaTime;
+  if (gameScreen !== "playing") return;
   updatePlayer(deltaTime);
   updateSpectroscope(deltaTime);
   updateElementLocks(deltaTime);
@@ -1947,6 +2024,86 @@ function drawSlagCrustZones() {
   });
 }
 
+function hitBtn(pos, x, y, w, h) {
+  return pos.x >= x && pos.x <= x + w && pos.y >= y && pos.y <= y + h;
+}
+
+function drawMenuButton(x, y, w, h, label, bg = "#1e293b", border = "#38bdf8") {
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillText(label, x + w / 2, y + h / 2);
+}
+
+function drawMenuScreens() {
+  if (gameScreen === "playing") return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 15, 23, 0.86)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  if (gameScreen === "menu") {
+    ctx.font = "bold 36px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#e6edf3";
+    ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 130);
+    ctx.font = "14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("Foundry Spectral Puzzle Adventure", GAME_WIDTH / 2, 166);
+
+    drawMenuButton(GAME_WIDTH / 2 - 100, 220, 200, 40, "Start Game", "#16a34a", "#4ade80");
+    drawMenuButton(GAME_WIDTH / 2 - 100, 274, 200, 40, "Level Selection");
+    drawMenuButton(GAME_WIDTH / 2 - 100, 328, 200, 40, "How to Play");
+  } else if (gameScreen === "levels") {
+    ctx.font = "bold 26px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#e6edf3";
+    ctx.fillText("SELECT LEVEL", GAME_WIDTH / 2, 160);
+
+    drawMenuButton(GAME_WIDTH / 2 - 120, 220, 240, 40, "Level 1: Guided Foundry", "#1e293b", "#4ade80");
+    drawMenuButton(GAME_WIDTH / 2 - 120, 274, 240, 40, "Level 2: Cross-Coupled Gears", "#1e293b", "#facc15");
+    drawMenuButton(GAME_WIDTH / 2 - 90, 340, 180, 36, "Back to Menu", "#334155", "#64748b");
+  } else if (gameScreen === "howto") {
+    ctx.font = "bold 26px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText("HOW TO PLAY", GAME_WIDTH / 2, 120);
+
+    const lines = [
+      "• Move: WASD or Arrow Keys (stay on SAFE pads when slag cools)",
+      "• Interact: Press [E] near the central crucible spectroscope",
+      "• Rotate Rings: Click rings or press 1, 2, 3, 4",
+      "• Coupled Gears: Click gears or press Q, E, R",
+      "• Match & Unlock: Press [Tab] to switch element, [Enter] to unlock",
+      "• Pause / Restart: Press [ESC] anytime",
+    ];
+    ctx.textAlign = "left";
+    ctx.font = "14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#e2e8f0";
+    lines.forEach((line, i) => {
+      ctx.fillText(line, GAME_WIDTH / 2 - 230, 175 + i * 30);
+    });
+    drawMenuButton(GAME_WIDTH / 2 - 90, 380, 180, 36, "Back to Menu", "#334155", "#64748b");
+  } else if (gameScreen === "paused") {
+    ctx.font = "bold 28px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#facc15";
+    ctx.fillText("PAUSED", GAME_WIDTH / 2, 165);
+
+    drawMenuButton(GAME_WIDTH / 2 - 95, 220, 190, 38, "Resume [ESC]", "#16a34a", "#4ade80");
+    drawMenuButton(GAME_WIDTH / 2 - 95, 270, 190, 38, "Instant Restart", "#1e293b", "#facc15");
+    drawMenuButton(GAME_WIDTH / 2 - 95, 320, 190, 38, "Main Menu", "#334155", "#64748b");
+  }
+
+  ctx.restore();
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
@@ -1961,6 +2118,7 @@ function render() {
   drawHUD();
   drawGuidedTutorial();
   drawCompletionOverlay();
+  drawMenuScreens();
 
   // Proximity interaction prompt above player when near spectroscope station
   if (isNearSpectroscope()) {
@@ -1998,7 +2156,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 26: Victory & Game Over Screens", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 27: Main Menu, Pause & Restart", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
