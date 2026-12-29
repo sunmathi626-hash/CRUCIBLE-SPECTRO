@@ -18,6 +18,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     cycleElementPattern();
   }
+  if (e.code === "Enter" || e.code === "Space") {
+    e.preventDefault();
+    attemptUnlockElement();
+  }
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
@@ -74,8 +78,48 @@ const elementPatterns = [
 
 let activeElementIndex = 0;
 
+const elementLocks = elementPatterns.map((el) => ({
+  symbol: el.symbol,
+  unlocked: false,
+  feedback: null, // "correct" | "incorrect" | null
+  feedbackTimer: 0,
+}));
+
 function cycleElementPattern() {
   activeElementIndex = (activeElementIndex + 1) % elementPatterns.length;
+}
+
+function attemptUnlockElement() {
+  const lock = elementLocks[activeElementIndex];
+  if (lock.unlocked) return;
+
+  if (spectroscope.solved) {
+    lock.unlocked = true;
+    lock.feedback = "correct";
+    lock.feedbackTimer = 1.5;
+
+    // Scramble rings for the next element lock if any remain
+    if (elementLocks.some((l) => !l.unlocked)) {
+      spectroscope.rings[0].angle = Math.PI * 0.75;
+      spectroscope.rings[1].angle = Math.PI * 1.5;
+      spectroscope.rings[2].angle = Math.PI * 0.5;
+      spectroscope.solved = false;
+    }
+  } else {
+    lock.feedback = "incorrect";
+    lock.feedbackTimer = 1.0;
+  }
+}
+
+function updateElementLocks(deltaTime) {
+  elementLocks.forEach((lock) => {
+    if (lock.feedbackTimer > 0) {
+      lock.feedbackTimer -= deltaTime;
+      if (lock.feedbackTimer <= 0) {
+        lock.feedback = null;
+      }
+    }
+  });
 }
 
 const spectroscope = {
@@ -277,6 +321,7 @@ function update(deltaTime) {
   elapsedTime += deltaTime;
   updatePlayer(deltaTime);
   updateSpectroscope(deltaTime);
+  updateElementLocks(deltaTime);
 }
 
 function drawBackgroundDetails() {
@@ -758,6 +803,65 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
   ctx.restore();
 }
 
+function drawElementLocks() {
+  const startX = GAME_WIDTH / 2 - 110;
+  const y = 30;
+  const boxW = 48;
+  const boxH = 34;
+  const gap = 10;
+
+  ctx.save();
+  elementLocks.forEach((lock, idx) => {
+    const bx = startX + idx * (boxW + gap);
+    const isActive = idx === activeElementIndex;
+    const isIncorrect = lock.feedback === "incorrect";
+
+    ctx.fillStyle = lock.unlocked
+      ? "rgba(34, 197, 94, 0.22)"
+      : isIncorrect
+      ? "rgba(239, 68, 68, 0.28)"
+      : "rgba(15, 23, 42, 0.85)";
+
+    ctx.strokeStyle = lock.unlocked
+      ? "#22c55e"
+      : isIncorrect
+      ? "#ef4444"
+      : isActive
+      ? "#38bdf8"
+      : "#475569";
+
+    ctx.lineWidth = isActive ? 2.5 : 1.5;
+    ctx.fillRect(bx, y, boxW, boxH);
+    ctx.strokeRect(bx, y, boxW, boxH);
+
+    // Element symbol
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = lock.unlocked ? "#4ade80" : isIncorrect ? "#f87171" : "#e2e8f0";
+    ctx.fillText(lock.symbol, bx + boxW / 2 - 6, y + boxH / 2);
+
+    // Match status indicator
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    if (lock.unlocked) {
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText("✓", bx + boxW - 11, y + boxH / 2);
+    } else if (isIncorrect) {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillText("✗", bx + boxW - 11, y + boxH / 2);
+    } else {
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("•", bx + boxW - 11, y + boxH / 2);
+    }
+  });
+
+  ctx.textAlign = "center";
+  ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText("Align rings & press [Enter] / [Space] to unlock element", GAME_WIDTH / 2, y + boxH + 14);
+  ctx.restore();
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
@@ -766,6 +870,7 @@ function render() {
   drawFoundryEnvironment();
   drawSpectroscope();
   drawPlayer();
+  drawElementLocks();
 
   // Title text
   ctx.save();
@@ -782,7 +887,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 09: Element Absorption Patterns", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 10: Interactive Element Locks", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
