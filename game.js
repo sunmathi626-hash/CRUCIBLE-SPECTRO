@@ -971,14 +971,28 @@ function drawElementLocks() {
 
   ctx.save();
   elementLocks.forEach((lock, idx) => {
-    const bx = startX + idx * (boxW + gap);
     const isActive = idx === activeElementIndex;
     const isIncorrect = lock.feedback === "incorrect";
+    const isCorrect = lock.feedback === "correct";
+
+    // Small shake animation on wrong match, gentle pulse on completed nodes
+    const shakeX = isIncorrect ? Math.sin(lock.feedbackTimer * 45) * 4 : 0;
+    const bx = startX + idx * (boxW + gap) + shakeX;
+    const pulse = lock.unlocked ? (Math.sin(elapsedTime * 4 + idx) + 1) * 0.5 : 0;
+
+    ctx.save();
+    if (lock.unlocked || isCorrect) {
+      ctx.shadowColor = "#22c55e";
+      ctx.shadowBlur = 10 + pulse * 8;
+    } else if (isIncorrect) {
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 14;
+    }
 
     ctx.fillStyle = lock.unlocked
-      ? "rgba(34, 197, 94, 0.22)"
+      ? "rgba(34, 197, 94, 0.24)"
       : isIncorrect
-      ? "rgba(239, 68, 68, 0.28)"
+      ? "rgba(239, 68, 68, 0.30)"
       : "rgba(15, 23, 42, 0.85)";
 
     ctx.strokeStyle = lock.unlocked
@@ -992,6 +1006,7 @@ function drawElementLocks() {
     ctx.lineWidth = isActive ? 2.5 : 1.5;
     ctx.fillRect(bx, y, boxW, boxH);
     ctx.strokeRect(bx, y, boxW, boxH);
+    ctx.restore();
 
     // Element symbol
     ctx.textAlign = "center";
@@ -1027,14 +1042,31 @@ function drawElementLocks() {
   ctx.fillStyle = "#94a3b8";
   ctx.fillText(`LOCKS: ${puzzleState.unlockedCount} / ${puzzleState.totalLocks}`, 24, 54);
 
-  // Clear feedback banner
+  // Clear feedback banner with pill background
   if (puzzleState.feedbackMessage) {
-    ctx.textAlign = "center";
+    ctx.save();
     ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    const textW = ctx.measureText(puzzleState.feedbackMessage).width;
+    const padX = 16;
+    const pillW = textW + padX * 2;
+    const pillH = 28;
+    const pillX = GAME_WIDTH / 2 - pillW / 2;
+    const pillY = GAME_HEIGHT - 36;
+
+    ctx.fillStyle = "rgba(13, 17, 23, 0.88)";
+    ctx.strokeStyle = puzzleState.feedbackColor;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = puzzleState.feedbackColor;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.strokeRect(pillX, pillY, pillW, pillH);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     ctx.fillStyle = puzzleState.feedbackColor;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-    ctx.shadowBlur = 8;
-    ctx.fillText(puzzleState.feedbackMessage, GAME_WIDTH / 2, GAME_HEIGHT - 22);
+    ctx.shadowBlur = 0;
+    ctx.fillText(puzzleState.feedbackMessage, GAME_WIDTH / 2, pillY + pillH / 2);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -1064,7 +1096,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 13: Ring Momentum Transfer", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 14: Visual Feedback & Animations", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
