@@ -118,8 +118,38 @@ function setPuzzleFeedback(message, color, duration = 2.0) {
   puzzleState.feedbackTimer = duration;
 }
 
+function loadLevel(levelNum) {
+  puzzleState.level = levelNum;
+  puzzleState.timer = 0;
+  puzzleState.unlockedCount = 0;
+  puzzleState.completed = false;
+
+  if (levelNum === 1) {
+    // Level 1: Calm guided foundry stage with 2 easy elemental locks (Fe, Cu)
+    elementLocks.forEach((lock, idx) => {
+      lock.unlocked = idx >= 2; // Only Fe and Cu active for Level 1
+      lock.feedback = null;
+      lock.feedbackTimer = 0;
+    });
+    puzzleState.totalLocks = 2;
+    activeElementIndex = 0;
+
+    // Easy starting ring offsets (1-2 clicks from alignment)
+    spectroscope.rings[0].angle = Math.PI * 0.25;
+    spectroscope.rings[1].angle = Math.PI * 1.75;
+    spectroscope.rings[2].angle = Math.PI * 0.25;
+    spectroscope.rings.forEach((r) => (r.displayAngle = r.angle));
+    spectroscope.solved = false;
+
+    setPuzzleFeedback(
+      "Level 1: Align the 3 rings (click or 1/2/3) & press [Enter] to match Fe & Cu.",
+      "#38bdf8",
+      4.5
+    );
+  }
+}
 function cycleElementPattern() {
-  activeElementIndex = (activeElementIndex + 1) % elementPatterns.length;
+  activeElementIndex = (activeElementIndex + 1) % puzzleState.totalLocks;
 }
 
 function attemptUnlockElement() {
@@ -999,14 +1029,16 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
 }
 
 function drawElementLocks() {
-  const startX = GAME_WIDTH / 2 - 110;
-  const y = 30;
+  const visibleLocks = elementLocks.slice(0, puzzleState.totalLocks);
   const boxW = 48;
   const boxH = 34;
   const gap = 10;
+  const totalW = visibleLocks.length * boxW + (visibleLocks.length - 1) * gap;
+  const startX = GAME_WIDTH / 2 - totalW / 2;
+  const y = 30;
 
   ctx.save();
-  elementLocks.forEach((lock, idx) => {
+  visibleLocks.forEach((lock, idx) => {
     const isActive = idx === activeElementIndex;
     const isIncorrect = lock.feedback === "incorrect";
     const isCorrect = lock.feedback === "correct";
@@ -1208,7 +1240,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 16: Real-Time HUD & Objectives", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 17: Level 1 (Guided Foundry Stage)", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
@@ -1221,6 +1253,8 @@ function gameLoop(timestamp) {
 
   requestAnimationFrame(gameLoop);
 }
+
+loadLevel(1);
 
 requestAnimationFrame((timestamp) => {
   lastTime = timestamp;
