@@ -2284,12 +2284,12 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 28: Audio, Particles & Polish", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 29: Bug Fixes & Verification", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
 function gameLoop(timestamp) {
-  const deltaTime = (timestamp - lastTime) / 1000;
+  const deltaTime = Math.min(0.05, Math.max(0, (timestamp - lastTime) / 1000));
   lastTime = timestamp;
 
   update(deltaTime);
