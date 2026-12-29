@@ -655,8 +655,8 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("mousemove", (e) => {
   const pos = getCanvasCoords(e);
-  // Clickable "HINT [H]" button
-  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 224, 120, 28)) {
+  // Clickable "HINT [H]" button (moved below guide box so it never overlaps)
+  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 242, 120, 30)) {
     useHint();
     return;
   }
@@ -787,8 +787,8 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  // Clickable "HINT [H]" button
-  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 224, 120, 28)) {
+  // Clickable "HINT [H]" button (moved below guide box so it never overlaps)
+  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 242, 120, 30)) {
     useHint();
     return;
   }
@@ -1709,7 +1709,8 @@ function drawSpectroscope() {
 
   ctx.restore();
 
-  drawSpectralDispersionDisplay(x, y + 136, solved);
+  // Place spectrum display neatly on the right under Objectives (no overlap with player/button)
+  drawSpectralDispersionDisplay(GAME_WIDTH - 140, 170, solved);
 }
 
 function drawSpectralDispersionDisplay(cx, cy, solved) {
@@ -1917,7 +1918,10 @@ function formatTimer(seconds) {
 
 function drawHUD() {
   const activeEl = elementPatterns[activeElementIndex];
-  const collected = elementLocks.filter((l) => l.unlocked).map((l) => l.symbol);
+  const collected = elementLocks
+    .slice(0, puzzleState.totalLocks)
+    .filter((l) => l.unlocked)
+    .map((l) => l.symbol);
 
   ctx.save();
 
@@ -1999,19 +2003,19 @@ function drawHUD() {
     80
   );
 
-  // Clickable HINT [H] button
+  // Clickable HINT [H] button (placed cleanly below the Guide box)
   if (!puzzleState.completed && !puzzleState.gameOver) {
     ctx.fillStyle = "#0284c7";
     ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 1.5;
-    ctx.fillRect(16, 224, 120, 28);
-    ctx.strokeRect(16, 224, 120, 28);
+    ctx.fillRect(16, 242, 120, 30);
+    ctx.strokeRect(16, 242, 120, 30);
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText("HINT [H]", 76, 238);
+    ctx.fillText("HINT [H]", 76, 257);
   }
 
   // Clear feedback banner with pill background
@@ -2362,28 +2366,17 @@ function render() {
     ctx.restore();
   }
 
-  // Title text
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  ctx.fillStyle = "#e6edf3";
-  ctx.font = "bold 42px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-  ctx.shadowBlur = 14;
-  ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 110);
-
-  // Only show in-game title banner during active play (prevents overlap on Menu)
+  // Clean, single subtle title header only during active play (no overlap on menus)
   if (gameScreen === "playing") {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    ctx.fillStyle = "#e6edf3";
-    ctx.font = "bold 26px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-    ctx.shadowBlur = 12;
-    ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 102);
+    ctx.fillStyle = "rgba(230, 237, 243, 0.9)";
+    ctx.font = "bold 18px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+    ctx.shadowBlur = 8;
+    ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 14);
     ctx.restore();
   }
 }
