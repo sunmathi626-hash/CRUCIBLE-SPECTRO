@@ -101,7 +101,9 @@ const elementLocks = elementPatterns.map((el) => ({
 }));
 
 const puzzleState = {
+  level: 1,
   score: 0,
+  timer: 0,
   unlockedCount: 0,
   totalLocks: elementLocks.length,
   completed: false,
@@ -158,6 +160,9 @@ function attemptUnlockElement() {
 }
 
 function updateElementLocks(deltaTime) {
+  if (!puzzleState.completed) {
+    puzzleState.timer += deltaTime;
+  }
   elementLocks.forEach((lock) => {
     if (lock.feedbackTimer > 0) {
       lock.feedbackTimer -= deltaTime;
@@ -1064,18 +1069,73 @@ function drawElementLocks() {
   ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   ctx.fillStyle = "#94a3b8";
   ctx.fillText("Align rings & press [Enter] / [Space] to unlock element", GAME_WIDTH / 2, y + boxH + 14);
+  ctx.restore();
+}
 
-  // Score & progress HUD
+function formatTimer(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function drawHUD() {
+  const activeEl = elementPatterns[activeElementIndex];
+  const collected = elementLocks.filter((l) => l.unlocked).map((l) => l.symbol);
+
+  ctx.save();
+
+  // Top-left HUD panel: Level, Score, Timer, Progress
+  ctx.fillStyle = "rgba(13, 17, 23, 0.86)";
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(16, 16, 210, 74);
+  ctx.strokeRect(16, 16, 210, 74);
+
   ctx.textAlign = "left";
-  ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.textBaseline = "top";
+  ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(`LEVEL ${puzzleState.level}`, 26, 24);
+
+  ctx.textAlign = "right";
   ctx.fillStyle = "#e2e8f0";
-  ctx.fillText(`SCORE: ${puzzleState.score}`, 24, 34);
+  ctx.fillText(`TIME ${formatTimer(puzzleState.timer)}`, 216, 24);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#facc15";
+  ctx.fillText(`SCORE: ${puzzleState.score}`, 26, 46);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#4ade80";
+  ctx.fillText(`LOCKS: ${puzzleState.unlockedCount}/${puzzleState.totalLocks}`, 216, 46);
+
+  ctx.textAlign = "left";
+  ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   ctx.fillStyle = "#94a3b8";
-  ctx.fillText(`LOCKS: ${puzzleState.unlockedCount} / ${puzzleState.totalLocks}`, 24, 54);
+  ctx.fillText(`COLLECTED: ${collected.length ? collected.join(", ") : "None"}`, 26, 68);
+
+  // Top-right HUD panel: Current Elemental Lock Objective
+  ctx.fillStyle = "rgba(13, 17, 23, 0.86)";
+  ctx.strokeStyle = puzzleState.completed ? "#22c55e" : "#334155";
+  ctx.fillRect(GAME_WIDTH - 246, 16, 230, 56);
+  ctx.strokeRect(GAME_WIDTH - 246, 16, 230, 56);
+
+  ctx.textAlign = "left";
+  ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText("CURRENT OBJECTIVE", GAME_WIDTH - 236, 24);
+
+  ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  if (puzzleState.completed) {
+    ctx.fillStyle = "#4ade80";
+    ctx.fillText("All Element Locks Unlocked!", GAME_WIDTH - 236, 44);
+  } else {
+    ctx.fillStyle = activeEl.accent;
+    ctx.fillText(`Match ${activeEl.symbol} (${activeEl.name}) Spectrum`, GAME_WIDTH - 236, 44);
+  }
 
   // Clear feedback banner with pill background
   if (puzzleState.feedbackMessage) {
-    ctx.save();
     ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
     const textW = ctx.measureText(puzzleState.feedbackMessage).width;
     const padX = 16;
@@ -1097,7 +1157,6 @@ function drawElementLocks() {
     ctx.fillStyle = puzzleState.feedbackColor;
     ctx.shadowBlur = 0;
     ctx.fillText(puzzleState.feedbackMessage, GAME_WIDTH / 2, pillY + pillH / 2);
-    ctx.restore();
   }
   ctx.restore();
 }
@@ -1111,6 +1170,7 @@ function render() {
   drawSpectroscope();
   drawPlayer();
   drawElementLocks();
+  drawHUD();
 
   // Proximity interaction prompt above player when near spectroscope station
   if (isNearSpectroscope()) {
@@ -1148,7 +1208,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 15: Station Interaction & Beginner Controls", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 16: Real-Time HUD & Objectives", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
