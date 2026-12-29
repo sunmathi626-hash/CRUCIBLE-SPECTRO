@@ -19,40 +19,83 @@ window.addEventListener("keyup", (e) => {
 const player = {
   x: GAME_WIDTH / 2,
   y: 385,
-  speed: 180,
+  vx: 0,
+  vy: 0,
+  maxSpeed: 210,
+  accel: 1400,
+  friction: 1100,
   facing: 1, // 1 = right, -1 = left
   isMoving: false,
   animTime: 0,
 };
 
 function updatePlayer(deltaTime) {
-  let moveX = 0;
-  let moveY = 0;
+  let inputX = 0;
+  let inputY = 0;
 
-  if (keys["ArrowLeft"] || keys["KeyA"]) moveX -= 1;
-  if (keys["ArrowRight"] || keys["KeyD"]) moveX += 1;
-  if (keys["ArrowUp"] || keys["KeyW"]) moveY -= 1;
-  if (keys["ArrowDown"] || keys["KeyS"]) moveY += 1;
+  if (keys["ArrowLeft"] || keys["KeyA"]) inputX -= 1;
+  if (keys["ArrowRight"] || keys["KeyD"]) inputX += 1;
+  if (keys["ArrowUp"] || keys["KeyW"]) inputY -= 1;
+  if (keys["ArrowDown"] || keys["KeyS"]) inputY += 1;
 
-  if (moveX !== 0 && moveY !== 0) {
+  if (inputX !== 0 && inputY !== 0) {
     const inv = 1 / Math.SQRT2;
-    moveX *= inv;
-    moveY *= inv;
+    inputX *= inv;
+    inputY *= inv;
   }
 
-  player.isMoving = moveX !== 0 || moveY !== 0;
-  if (moveX !== 0) {
-    player.facing = moveX > 0 ? 1 : -1;
+  if (inputX !== 0) {
+    player.facing = inputX > 0 ? 1 : -1;
+    player.vx += inputX * player.accel * deltaTime;
+  } else {
+    const decel = player.friction * deltaTime;
+    if (Math.abs(player.vx) <= decel) player.vx = 0;
+    else player.vx -= Math.sign(player.vx) * decel;
   }
 
-  player.x += moveX * player.speed * deltaTime;
-  player.y += moveY * player.speed * deltaTime;
+  if (inputY !== 0) {
+    player.vy += inputY * player.accel * deltaTime;
+  } else {
+    const decel = player.friction * deltaTime;
+    if (Math.abs(player.vy) <= decel) player.vy = 0;
+    else player.vy -= Math.sign(player.vy) * decel;
+  }
 
-  // Keep player within the walkable foundry floor
-  player.x = Math.max(28, Math.min(GAME_WIDTH - 28, player.x));
-  player.y = Math.max(348, Math.min(GAME_HEIGHT - 22, player.y));
+  // Clamp velocity magnitude to maxSpeed
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > player.maxSpeed) {
+    const scale = player.maxSpeed / speed;
+    player.vx *= scale;
+    player.vy *= scale;
+  }
 
-  player.animTime += deltaTime;
+  player.isMoving = speed > 8;
+  player.x += player.vx * deltaTime;
+  player.y += player.vy * deltaTime;
+
+  // Restrict movement within the walkable foundry floor
+  const minX = 28;
+  const maxX = GAME_WIDTH - 28;
+  const minY = 348;
+  const maxY = GAME_HEIGHT - 22;
+
+  if (player.x < minX) {
+    player.x = minX;
+    player.vx = 0;
+  } else if (player.x > maxX) {
+    player.x = maxX;
+    player.vx = 0;
+  }
+
+  if (player.y < minY) {
+    player.y = minY;
+    player.vy = 0;
+  } else if (player.y > maxY) {
+    player.y = maxY;
+    player.vy = 0;
+  }
+
+  player.animTime += deltaTime * (player.isMoving ? 0.6 + (speed / player.maxSpeed) * 0.6 : 1);
 }
 
 function update(deltaTime) {
@@ -364,7 +407,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 03: Playable Character", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 04: Smooth Movement & Controls", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
