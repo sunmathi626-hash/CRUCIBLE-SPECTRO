@@ -13,6 +13,11 @@ const keys = {};
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
 
+  if (e.code === "KeyM") {
+    toggleMute();
+    return;
+  }
+
   if (e.code === "Escape") {
     if (gameScreen === "playing") {
       gameScreen = "paused";
@@ -178,6 +183,117 @@ function setPuzzleFeedback(message, color, duration = 2.0) {
   puzzleState.feedbackTimer = duration;
 }
 
+// Web Audio API Sound Engine (Foundry Ambience & SFX)
+let audioCtx = null;
+let isMuted = false;
+let ambienceStarted = false;
+let ambienceGain = null;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) audioCtx = new AudioContext();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  if (audioCtx && !ambienceStarted) {
+    startFoundryAmbience();
+  }
+}
+
+function startFoundryAmbience() {
+  if (!audioCtx || ambienceStarted) return;
+  ambienceStarted = true;
+  const osc = audioCtx.createOscillator();
+  const filter = audioCtx.createBiquadFilter();
+  ambienceGain = audioCtx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.value = 55;
+  filter.type = "lowpass";
+  filter.frequency.value = 140;
+  ambienceGain.gain.value = isMuted ? 0 : 0.04;
+  osc.connect(filter);
+  filter.connect(ambienceGain);
+  ambienceGain.connect(audioCtx.destination);
+  osc.start();
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  if (ambienceGain && audioCtx) {
+    ambienceGain.gain.setValueAtTime(isMuted ? 0 : 0.04, audioCtx.currentTime);
+  }
+}
+
+function playTone(freq, duration, type = "sine", vol = 0.08) {
+  if (isMuted) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playGearSound() {
+  playTone(180, 0.08, "triangle", 0.09);
+}
+
+function playMatchSound() {
+  playTone(523.25, 0.14, "sine", 0.1);
+  setTimeout(() => playTone(659.25, 0.18, "sine", 0.1), 80);
+}
+
+function playErrorSound() {
+  playTone(140, 0.18, "sawtooth", 0.07);
+}
+
+function playVictorySound() {
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.22, "triangle", 0.1), i * 90);
+  });
+}
+
+// Rising molten ember particles
+const emberParticles = Array.from({ length: 28 }, () => ({
+  x: Math.random() * GAME_WIDTH,
+  y: 340 + Math.random() * 180,
+  vy: 18 + Math.random() * 28,
+  size: 1.5 + Math.random() * 2,
+  alpha: 0.4 + Math.random() * 0.6,
+}));
+
+function updateEmbers(deltaTime) {
+  emberParticles.forEach((p) => {
+    p.y -= p.vy * deltaTime;
+    p.x += Math.sin(elapsedTime * 2 + p.y * 0.05) * 12 * deltaTime;
+    if (p.y < 140) {
+      p.y = 350 + Math.random() * 160;
+      p.x = Math.random() * GAME_WIDTH;
+    }
+  });
+}
+
+function drawEmberParticles() {
+  ctx.save();
+  emberParticles.forEach((p) => {
+    ctx.fillStyle = `rgba(255, 165, 40, ${p.alpha})`;
+    ctx.shadowColor = "#ff7b00";
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
 function resetAndStartLevel(levelNum) {
   player.x = GAME_WIDTH / 2;
   player.y = 385;
@@ -287,15 +403,18 @@ function attemptUnlockElement() {
       spectroscope.rings[2].angle = Math.PI * 0.5;
       spectroscope.solved = false;
       setPuzzleFeedback(`Matched ${element.name} (${element.symbol})! +250 pts`, "#4ade80", 2.2);
+      playMatchSound();
     } else {
       puzzleState.completed = true;
       puzzleState.score += 500;
       setPuzzleFeedback("ALL ELEMENT LOCKS UNLOCKED! +500 BONUS!", "#facc15", 5.0);
+      playVictorySound();
     }
   } else {
     lock.feedback = "incorrect";
     lock.feedbackTimer = 1.0;
     setPuzzleFeedback(`Misaligned! Align all 3 rings for ${element.symbol}.`, "#f87171", 1.8);
+    playErrorSound();
   }
 }
 
@@ -371,6 +490,7 @@ function checkSpectroscopeSolved() {
 function rotateSpectroscopeRing(index, dir = 1) {
   const ring = spectroscope.rings[index];
   if (!ring) return;
+  playGearSound();
 
   const step = (Math.PI / 4) * dir;
   ring.angle += step;
@@ -427,6 +547,7 @@ function rotateSpectroscopeRing(index, dir = 1) {
 function rotateCoupledGear(gearIndex) {
   const gear = spectroscope.gears[gearIndex];
   if (!gear) return;
+  playGearSound();
   gear.angle += Math.PI / 4;
   // Transfer opposite-direction meshing movement to connected rings
   gear.coupledRings.forEach((ringIdx, i) => {
@@ -900,6 +1021,7 @@ function update(deltaTime) {
   updateSpectroscope(deltaTime);
   updateElementLocks(deltaTime);
   updateSlagCrust(deltaTime);
+  updateEmbers(deltaTime);
 }
 
 function drawBackgroundDetails() {
@@ -1758,6 +1880,11 @@ function drawHUD() {
   ctx.fillStyle = "#94a3b8";
   ctx.fillText(`COLLECTED: ${collected.length ? collected.join(", ") : "None"}`, 26, 68);
 
+  // Mute / Unmute indicator
+  ctx.textAlign = "right";
+  ctx.fillStyle = isMuted ? "#f87171" : "#4ade80";
+  ctx.fillText(`[M] Sound: ${isMuted ? "OFF" : "ON"}`, 216, 68);
+
   // Top-right HUD panel: Current Elemental Lock & Multi-Objective Progress
   ctx.fillStyle = "rgba(13, 17, 23, 0.86)";
   ctx.strokeStyle = puzzleState.completed ? "#22c55e" : "#334155";
@@ -2110,6 +2237,7 @@ function render() {
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawFoundryEnvironment();
+  drawEmberParticles();
   drawSafeZones();
   drawSlagCrustZones();
   drawSpectroscope();
@@ -2156,7 +2284,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 27: Main Menu, Pause & Restart", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 28: Audio, Particles & Polish", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
