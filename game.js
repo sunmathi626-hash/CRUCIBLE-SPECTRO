@@ -577,6 +577,11 @@ function collidesWithObstacles(x, y) {
       return true;
     }
   }
+  for (const zone of slagCrustZones) {
+    if (zone.state === "blocked" && rectsOverlap(hitbox, zone)) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -662,11 +667,35 @@ function updatePlayer(deltaTime) {
   player.animTime += deltaTime * (player.isMoving ? 0.6 + (speed / player.maxSpeed) * 0.6 : 1);
 }
 
+const slagCrustZones = [
+  { x: 210, y: 370, w: 96, h: 44, state: "clear", timer: 2.0 },
+  { x: 654, y: 370, w: 96, h: 44, state: "clear", timer: 5.5 },
+];
+
+function updateSlagCrust(deltaTime) {
+  slagCrustZones.forEach((zone) => {
+    zone.timer -= deltaTime;
+    if (zone.timer <= 0) {
+      if (zone.state === "clear") {
+        zone.state = "warning";
+        zone.timer = 4.0;
+      } else if (zone.state === "warning") {
+        zone.state = "blocked";
+        zone.timer = 6.0;
+      } else {
+        zone.state = "clear";
+        zone.timer = 5.0;
+      }
+    }
+  });
+}
+
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updatePlayer(deltaTime);
   updateSpectroscope(deltaTime);
   updateElementLocks(deltaTime);
+  updateSlagCrust(deltaTime);
 }
 
 function drawBackgroundDetails() {
@@ -1611,12 +1640,55 @@ function drawCompletionOverlay() {
   ctx.restore();
 }
 
+function drawSlagCrustZones() {
+  slagCrustZones.forEach((zone) => {
+    if (zone.state === "clear") return;
+
+    ctx.save();
+    if (zone.state === "warning") {
+      const flash = (Math.sin(elapsedTime * 10) + 1) * 0.5;
+      ctx.fillStyle = `rgba(245, 158, 11, ${0.15 + flash * 0.25})`;
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.55 + flash * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+
+      ctx.textAlign = "center";
+      ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText("! COOLING SLAG !", zone.x + zone.w / 2, zone.y + zone.h / 2 + 4);
+    } else if (zone.state === "blocked") {
+      // Hardened dark slag crust with glowing magma cracks
+      ctx.fillStyle = "#292524";
+      ctx.strokeStyle = "#57534e";
+      ctx.lineWidth = 2;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+
+      ctx.strokeStyle = "#ea580c";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(zone.x + 12, zone.y + 8);
+      ctx.lineTo(zone.x + zone.w * 0.5, zone.y + zone.h * 0.55);
+      ctx.lineTo(zone.x + zone.w - 14, zone.y + zone.h - 10);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = "bold 10px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+      ctx.fillStyle = "#a8a29e";
+      ctx.fillText("BLOCKED", zone.x + zone.w / 2, zone.y + zone.h / 2 + 4);
+    }
+    ctx.restore();
+  });
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawFoundryEnvironment();
+  drawSlagCrustZones();
   drawSpectroscope();
   drawPlayer();
   drawElementLocks();
@@ -1660,7 +1732,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 21: Level 2 Cross-Coupled Gears", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 22: Cooling Slag Crust Hazards", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
