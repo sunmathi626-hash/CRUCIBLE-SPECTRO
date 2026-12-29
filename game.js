@@ -8,8 +8,56 @@ const GAME_TITLE = "CRUCIBLE SPECTROSCOE G1298";
 let lastTime = 0;
 let elapsedTime = 0;
 
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+});
+window.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+});
+
+const player = {
+  x: GAME_WIDTH / 2,
+  y: 385,
+  speed: 180,
+  facing: 1, // 1 = right, -1 = left
+  isMoving: false,
+  animTime: 0,
+};
+
+function updatePlayer(deltaTime) {
+  let moveX = 0;
+  let moveY = 0;
+
+  if (keys["ArrowLeft"] || keys["KeyA"]) moveX -= 1;
+  if (keys["ArrowRight"] || keys["KeyD"]) moveX += 1;
+  if (keys["ArrowUp"] || keys["KeyW"]) moveY -= 1;
+  if (keys["ArrowDown"] || keys["KeyS"]) moveY += 1;
+
+  if (moveX !== 0 && moveY !== 0) {
+    const inv = 1 / Math.SQRT2;
+    moveX *= inv;
+    moveY *= inv;
+  }
+
+  player.isMoving = moveX !== 0 || moveY !== 0;
+  if (moveX !== 0) {
+    player.facing = moveX > 0 ? 1 : -1;
+  }
+
+  player.x += moveX * player.speed * deltaTime;
+  player.y += moveY * player.speed * deltaTime;
+
+  // Keep player within the walkable foundry floor
+  player.x = Math.max(28, Math.min(GAME_WIDTH - 28, player.x));
+  player.y = Math.max(348, Math.min(GAME_HEIGHT - 22, player.y));
+
+  player.animTime += deltaTime;
+}
+
 function update(deltaTime) {
   elapsedTime += deltaTime;
+  updatePlayer(deltaTime);
 }
 
 function drawBackgroundDetails() {
@@ -219,12 +267,87 @@ function drawFoundryEnvironment() {
   drawSandFloorAndLavaChannels(pulse);
 }
 
+function drawPlayer() {
+  const { x, y, facing, isMoving, animTime } = player;
+
+  // Idle breathing vs walking bounce & limb swing
+  const walkCycle = isMoving ? animTime * 12 : 0;
+  const idleBob = isMoving ? Math.abs(Math.sin(walkCycle)) * -3 : Math.sin(animTime * 3.2) * 1.5;
+  const legSwing = isMoving ? Math.sin(walkCycle) * 5 : 0;
+  const armSwing = isMoving ? Math.cos(walkCycle) * 4 : Math.sin(animTime * 3.2) * 1;
+
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+
+  // Ground shadow for clear visibility
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 16, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.scale(facing, 1);
+  ctx.translate(0, idleBob);
+
+  // Back leg
+  ctx.fillStyle = "#2b211a";
+  ctx.strokeStyle = "#0e0b09";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-6 - legSwing * 0.6, 5, 5, 11);
+  ctx.strokeRect(-6 - legSwing * 0.6, 5, 5, 11);
+
+  // Front leg
+  ctx.fillStyle = "#3d2e24";
+  ctx.fillRect(1 + legSwing * 0.6, 5, 5, 11);
+  ctx.strokeRect(1 + legSwing * 0.6, 5, 5, 11);
+
+  // Torso (leather foundry apron over slate tunic)
+  ctx.fillStyle = "#48566a";
+  ctx.fillRect(-8, -10, 16, 16);
+  ctx.strokeRect(-8, -10, 16, 16);
+
+  ctx.fillStyle = "#8c5332";
+  ctx.fillRect(-6, -8, 12, 14);
+
+  // Head
+  ctx.fillStyle = "#e8c39e";
+  ctx.beginPath();
+  ctx.arc(0, -17, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass foundry helmet
+  ctx.fillStyle = "#d49b35";
+  ctx.beginPath();
+  ctx.arc(0, -19, 8.5, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Helmet brim
+  ctx.fillRect(-9, -20, 18, 3);
+  ctx.strokeRect(-9, -20, 18, 3);
+
+  // Glowing spectroscope goggles
+  ctx.fillStyle = "#38bdf8";
+  ctx.shadowColor = "#38bdf8";
+  ctx.shadowBlur = 6;
+  ctx.fillRect(1, -18, 6, 3.5);
+  ctx.shadowBlur = 0;
+
+  // Front arm
+  ctx.fillStyle = "#a6633c";
+  ctx.fillRect(-2 + armSwing, -7, 5, 10);
+  ctx.strokeRect(-2 + armSwing, -7, 5, 10);
+
+  ctx.restore();
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawFoundryEnvironment();
+  drawPlayer();
 
   // Title text
   ctx.save();
@@ -241,7 +364,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 02: Foundry Smelting Hall", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 03: Playable Character", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
