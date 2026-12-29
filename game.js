@@ -398,9 +398,9 @@ function attemptUnlockElement() {
     const nextIdx = elementLocks.findIndex((l) => !l.unlocked);
     if (nextIdx !== -1) {
       activeElementIndex = nextIdx;
-      spectroscope.rings[0].angle = Math.PI * 0.75;
-      spectroscope.rings[1].angle = Math.PI * 1.5;
-      spectroscope.rings[2].angle = Math.PI * 0.5;
+      spectroscope.rings.forEach((r, i) => {
+        r.angle = i % 2 === 0 ? Math.PI * 1.75 : Math.PI * 0.25;
+      });
       spectroscope.solved = false;
       setPuzzleFeedback(`Matched ${element.name} (${element.symbol})! +250 pts`, "#4ade80", 2.2);
       playMatchSound();
@@ -1619,12 +1619,14 @@ function drawSpectroscope() {
   }
 });
 
-  // Interactive prompt
+  // Interactive prompt — ultra-clear what to do next
   ctx.textAlign = "center";
-  ctx.font = "12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillStyle = solved ? "#4ade80" : "#cbd5e1";
+  ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = solved ? "#4ade80" : "#facc15";
   ctx.fillText(
-    solved ? "SPECTROSCOPE ALIGNED" : "Click rings or press 1 / 2 / 3 to align",
+    solved
+      ? "READY! PRESS [ENTER] OR [SPACE] TO UNLOCK!"
+      : "CLICK EACH COLORED RING (OR PRESS 1-4) TO LINE UP DOTS AT TOP",
     x,
     y + 84
   );
@@ -2284,7 +2286,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Kid-Friendly Guided Edition", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Super Easy Guided Mode", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
