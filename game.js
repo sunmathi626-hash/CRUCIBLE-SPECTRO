@@ -421,7 +421,8 @@ function attemptUnlockElement() {
     if (nextIdx !== -1) {
       activeElementIndex = nextIdx;
       spectroscope.rings.forEach((r, i) => {
-        r.angle = i % 2 === 0 ? Math.PI * 1.75 : Math.PI * 0.25;
+        r.angle = i % 2 === 0 ? -Math.PI / 4 : Math.PI / 4;
+        r.displayAngle = r.angle;
       });
       spectroscope.solved = false;
       setPuzzleFeedback(`Matched ${element.name} (${element.symbol})! +250 pts`, "#4ade80", 2.2);
