@@ -667,6 +667,12 @@ function updatePlayer(deltaTime) {
   player.animTime += deltaTime * (player.isMoving ? 0.6 + (speed / player.maxSpeed) * 0.6 : 1);
 }
 
+const safeZones = [
+  { x: 100, y: 370, w: 80, h: 44, label: "SAFE" },
+  { x: 430, y: 356, w: 100, h: 52, label: "SAFE" },
+  { x: 780, y: 370, w: 80, h: 44, label: "SAFE" },
+];
+
 const slagCrustZones = [
   { x: 210, y: 370, w: 96, h: 44, state: "clear", timer: 2.0 },
   { x: 654, y: 370, w: 96, h: 44, state: "clear", timer: 5.5 },
@@ -682,6 +688,10 @@ function updateSlagCrust(deltaTime) {
       } else if (zone.state === "warning") {
         zone.state = "blocked";
         zone.timer = 6.0;
+        // Gently push player out if standing inside when crust hardens
+        if (rectsOverlap(getPlayerHitbox(player.x, player.y), zone)) {
+          player.y = zone.y + zone.h + 12;
+        }
       } else {
         zone.state = "clear";
         zone.timer = 5.0;
@@ -1640,6 +1650,23 @@ function drawCompletionOverlay() {
   ctx.restore();
 }
 
+function drawSafeZones() {
+  safeZones.forEach((sz) => {
+    ctx.save();
+    ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(sz.x, sz.y, sz.w, sz.h);
+    ctx.strokeRect(sz.x, sz.y, sz.w, sz.h);
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 10px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "rgba(74, 222, 128, 0.85)";
+    ctx.fillText(sz.label, sz.x + sz.w / 2, sz.y + sz.h - 6);
+    ctx.restore();
+  });
+}
+
 function drawSlagCrustZones() {
   slagCrustZones.forEach((zone) => {
     if (zone.state === "clear") return;
@@ -1688,6 +1715,7 @@ function render() {
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawFoundryEnvironment();
+  drawSafeZones();
   drawSlagCrustZones();
   drawSpectroscope();
   drawPlayer();
@@ -1732,7 +1760,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 22: Cooling Slag Crust Hazards", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 23: Safe Zones & Accessible Hazards", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
