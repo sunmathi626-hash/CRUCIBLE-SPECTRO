@@ -655,48 +655,13 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("mousemove", (e) => {
   const pos = getCanvasCoords(e);
-  // Clickable "HINT [H]" button (moved below guide box so it never overlaps)
-  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 242, 120, 30)) {
-    useHint();
-    return;
-  }
-
-  // Clickable "UNLOCK!" button when rings are aligned
-  if (spectroscope.solved && !puzzleState.completed && !puzzleState.gameOver) {
-    const uBtnX = spectroscope.x - 75;
-    const uBtnY = spectroscope.y + 92;
-    const uBtnW = 150;
-    const uBtnH = 30;
-    if (pos.x >= uBtnX && pos.x <= uBtnX + uBtnW && pos.y >= uBtnY && pos.y <= uBtnY + uBtnH) {
-      attemptUnlockElement();
-      return;
-    }
-  }
-
   const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
   spectroscope.hoverRing = -1;
   spectroscope.rings.forEach((ring, idx) => {
-    if (Math.abs(dist - ring.radius) < 8) {
+    if (Math.abs(dist - ring.radius) < 12) {
       spectroscope.hoverRing = idx;
     }
-    // Click Retry / Continue / Play Again buttons on end-of-level screens
-  if (puzzleState.completed || puzzleState.gameOver) {
-    const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 34;
-    const btnW = 190;
-    const btnH = 38;
-    if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      if (puzzleState.gameOver) {
-        resetAndStartLevel(puzzleState.level);
-      } else if (puzzleState.level === 1) {
-        resetAndStartLevel(2);
-      } else {
-        puzzleState.score = 0;
-        resetAndStartLevel(1);
-      }
-    }
-  }
-});
+  });
 
   spectroscope.hoverGear = -1;
   spectroscope.gears.forEach((gear, idx) => {
