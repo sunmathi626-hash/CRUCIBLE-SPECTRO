@@ -18,6 +18,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (e.code === "KeyH" && gameScreen === "playing") {
+    useHint();
+    return;
+  }
+
   if (e.code === "Escape") {
     if (gameScreen === "playing") {
       gameScreen = "paused";
@@ -292,6 +297,21 @@ function drawEmberParticles() {
     ctx.fill();
   });
   ctx.restore();
+}
+
+function useHint() {
+  if (puzzleState.completed || puzzleState.gameOver) return;
+  const unaligned = spectroscope.rings.find(
+    (r) => Math.abs(Math.sin((r.angle - r.targetAngle) / 2)) >= 0.05
+  );
+  if (unaligned) {
+    unaligned.angle = unaligned.targetAngle;
+    playGearSound();
+    checkSpectroscopeSolved();
+    setPuzzleFeedback("HINT: Aligned a ring for you! Click UNLOCK when all are green.", "#38bdf8", 2.5);
+  } else {
+    attemptUnlockElement();
+  }
 }
 
 function resetAndStartLevel(levelNum) {
@@ -632,6 +652,24 @@ function getCanvasCoords(e) {
 
 canvas.addEventListener("mousemove", (e) => {
   const pos = getCanvasCoords(e);
+  // Clickable "HINT [H]" button
+  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 224, 120, 28)) {
+    useHint();
+    return;
+  }
+
+  // Clickable "UNLOCK!" button when rings are aligned
+  if (spectroscope.solved && !puzzleState.completed && !puzzleState.gameOver) {
+    const uBtnX = spectroscope.x - 75;
+    const uBtnY = spectroscope.y + 92;
+    const uBtnW = 150;
+    const uBtnH = 30;
+    if (pos.x >= uBtnX && pos.x <= uBtnX + uBtnW && pos.y >= uBtnY && pos.y <= uBtnY + uBtnH) {
+      attemptUnlockElement();
+      return;
+    }
+  }
+
   const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
   spectroscope.hoverRing = -1;
   spectroscope.rings.forEach((ring, idx) => {
@@ -744,6 +782,24 @@ canvas.addEventListener("click", (e) => {
       gameScreen = "menu";
     }
     return;
+  }
+
+  // Clickable "HINT [H]" button
+  if (!puzzleState.completed && !puzzleState.gameOver && hitBtn(pos, 16, 224, 120, 28)) {
+    useHint();
+    return;
+  }
+
+  // Clickable "UNLOCK!" button when rings are aligned
+  if (spectroscope.solved && !puzzleState.completed && !puzzleState.gameOver) {
+    const uBtnX = spectroscope.x - 75;
+    const uBtnY = spectroscope.y + 92;
+    const uBtnW = 150;
+    const uBtnH = 30;
+    if (pos.x >= uBtnX && pos.x <= uBtnX + uBtnW && pos.y >= uBtnY && pos.y <= uBtnY + uBtnH) {
+      attemptUnlockElement();
+      return;
+    }
   }
 
   const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
@@ -1631,9 +1687,26 @@ function drawSpectroscope() {
     y + 84
   );
 
+  // Big clickable UNLOCK button when rings are aligned
+  if (solved && !puzzleState.completed && !puzzleState.gameOver) {
+    const uBtnX = x - 75;
+    const uBtnY = y + 92;
+    const uBtnW = 150;
+    const uBtnH = 30;
+    ctx.fillStyle = "#16a34a";
+    ctx.strokeStyle = "#4ade80";
+    ctx.lineWidth = 2;
+    ctx.fillRect(uBtnX, uBtnY, uBtnW, uBtnH);
+    ctx.strokeRect(uBtnX, uBtnY, uBtnW, uBtnH);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText("CLICK TO UNLOCK!", x, uBtnY + 19);
+  }
+
   ctx.restore();
 
-  drawSpectralDispersionDisplay(x, y + 108, solved);
+  drawSpectralDispersionDisplay(x, y + 136, solved);
 }
 
 function drawSpectralDispersionDisplay(cx, cy, solved) {
@@ -1922,6 +1995,21 @@ function drawHUD() {
     GAME_WIDTH - 236,
     80
   );
+
+  // Clickable HINT [H] button
+  if (!puzzleState.completed && !puzzleState.gameOver) {
+    ctx.fillStyle = "#0284c7";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(16, 224, 120, 28);
+    ctx.strokeRect(16, 224, 120, 28);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("HINT [H]", 76, 238);
+  }
 
   // Clear feedback banner with pill background
   if (puzzleState.feedbackMessage) {
