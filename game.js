@@ -14,6 +14,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Digit1") rotateSpectroscopeRing(0);
   if (e.code === "Digit2") rotateSpectroscopeRing(1);
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
+  if (e.code === "KeyQ") rotateCoupledGear(0);
+  if (e.code === "KeyE") rotateCoupledGear(1);
   if (e.code === "Tab") {
     e.preventDefault();
     cycleElementPattern();
@@ -163,27 +165,53 @@ const spectroscope = {
   x: GAME_WIDTH / 2,
   y: 235,
   hoverRing: -1,
+  hoverGear: -1,
   solved: false,
   rings: [
     { radius: 56, angle: Math.PI * 0.5, displayAngle: Math.PI * 0.5, targetAngle: 0, color: "#ff7b00" },
     { radius: 40, angle: Math.PI * 1.25, displayAngle: Math.PI * 1.25, targetAngle: 0, color: "#38bdf8" },
     { radius: 24, angle: Math.PI * 0.75, displayAngle: Math.PI * 0.75, targetAngle: 0, color: "#a855f7" },
   ],
+  gears: [
+    { x: GAME_WIDTH / 2 - 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [0, 1], label: "Q" },
+    { x: GAME_WIDTH / 2 + 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [1, 2], label: "E" },
+  ],
 };
+
+function checkSpectroscopeSolved() {
+  spectroscope.solved = spectroscope.rings.every(
+    (r) => Math.abs(Math.sin((r.angle - r.targetAngle) / 2)) < 0.05
+  );
+}
 
 function rotateSpectroscopeRing(index, dir = 1) {
   const ring = spectroscope.rings[index];
   if (!ring) return;
   ring.angle += (Math.PI / 4) * dir;
-  spectroscope.solved = spectroscope.rings.every(
-    (r) => Math.abs(Math.sin((r.angle - r.targetAngle) / 2)) < 0.05
-  );
+  checkSpectroscopeSolved();
+}
+
+function rotateCoupledGear(gearIndex) {
+  const gear = spectroscope.gears[gearIndex];
+  if (!gear) return;
+  gear.angle += Math.PI / 4;
+  // Transfer opposite-direction meshing movement to connected rings
+  gear.coupledRings.forEach((ringIdx, i) => {
+    const ring = spectroscope.rings[ringIdx];
+    if (ring) {
+      ring.angle += (i % 2 === 0 ? -1 : 1) * (Math.PI / 4);
+    }
+  });
+  checkSpectroscopeSolved();
 }
 
 function updateSpectroscope(deltaTime) {
   const lerpSpeed = Math.min(1, deltaTime * 12);
   spectroscope.rings.forEach((ring) => {
     ring.displayAngle += (ring.angle - ring.displayAngle) * lerpSpeed;
+  });
+  spectroscope.gears.forEach((gear) => {
+    gear.displayAngle += (gear.angle - gear.displayAngle) * lerpSpeed;
   });
 }
 
@@ -206,7 +234,16 @@ canvas.addEventListener("mousemove", (e) => {
       spectroscope.hoverRing = idx;
     }
   });
-  canvas.style.cursor = spectroscope.hoverRing !== -1 ? "pointer" : "default";
+
+  spectroscope.hoverGear = -1;
+  spectroscope.gears.forEach((gear, idx) => {
+    if (Math.hypot(pos.x - gear.x, pos.y - gear.y) <= gear.radius + 6) {
+      spectroscope.hoverGear = idx;
+    }
+  });
+
+  canvas.style.cursor =
+    spectroscope.hoverRing !== -1 || spectroscope.hoverGear !== -1 ? "pointer" : "default";
 });
 
 canvas.addEventListener("click", (e) => {
@@ -215,6 +252,11 @@ canvas.addEventListener("click", (e) => {
   spectroscope.rings.forEach((ring, idx) => {
     if (Math.abs(dist - ring.radius) < 8) {
       rotateSpectroscopeRing(idx);
+    }
+  });
+  spectroscope.gears.forEach((gear, idx) => {
+    if (Math.hypot(pos.x - gear.x, pos.y - gear.y) <= gear.radius + 6) {
+      rotateCoupledGear(idx);
     }
   });
 });
@@ -642,7 +684,72 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawCoupledGears() {
+  spectroscope.gears.forEach((gear, idx) => {
+    const isHovered = spectroscope.hoverGear === idx;
+
+    // Mechanical linkage bar connecting gear to spectroscope housing
+    ctx.save();
+    ctx.strokeStyle = "#4b556b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(gear.x, gear.y);
+    ctx.lineTo(spectroscope.x + (gear.x < spectroscope.x ? -64 : 64), spectroscope.y);
+    ctx.stroke();
+
+    ctx.translate(gear.x, gear.y);
+    ctx.rotate(gear.displayAngle);
+
+    // Gear teeth
+    ctx.fillStyle = isHovered ? "#cbd5e1" : "#64748b";
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    for (let t = 0; t < gear.teeth; t++) {
+      const a = (t / gear.teeth) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillRect(-3.5, -gear.radius - 5, 7, 7);
+      ctx.strokeRect(-3.5, -gear.radius - 5, 7, 7);
+      ctx.restore();
+    }
+
+    // Gear body
+    ctx.fillStyle = isHovered ? "#475569" : "#334155";
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner spokes
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 2;
+    for (let s = 0; s < 4; s++) {
+      const sa = (s / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(sa) * (gear.radius - 4), Math.sin(sa) * (gear.radius - 4));
+      ctx.stroke();
+    }
+
+    // Center axle
+    ctx.fillStyle = "#d49b35";
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Keybind label below gear
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = isHovered ? "#ffffff" : "#94a3b8";
+    ctx.fillText(`[${gear.label}]`, gear.x, gear.y + gear.radius + 16);
+    ctx.restore();
+  });
+}
+
 function drawSpectroscope() {
+  drawCoupledGears();
   const { x, y, rings, hoverRing, solved } = spectroscope;
   const pulse = (Math.sin(elapsedTime * 4) + 1) * 0.5;
 
@@ -942,7 +1049,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 11: Main Puzzle Logic & Rewards", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 12: Coupled Mechanical Gears", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
