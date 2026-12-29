@@ -2373,12 +2373,19 @@ function render() {
   ctx.shadowBlur = 14;
   ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 110);
 
-  // Subtitle
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = "#d0d7de";
-  ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Super Easy Guided Mode", GAME_WIDTH / 2, 148);
-  ctx.restore();
+  // Only show in-game title banner during active play (prevents overlap on Menu)
+  if (gameScreen === "playing") {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#e6edf3";
+    ctx.font = "bold 26px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 12;
+    ctx.fillText(GAME_TITLE, GAME_WIDTH / 2, 102);
+    ctx.restore();
+  }
 }
 
 function gameLoop(timestamp) {
@@ -2396,21 +2403,4 @@ loadLevel(1);
 requestAnimationFrame((timestamp) => {
   lastTime = timestamp;
   gameLoop(timestamp);
-  // Click Retry / Continue / Play Again buttons on end-of-level screens
-  if (puzzleState.completed || puzzleState.gameOver) {
-    const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 34;
-    const btnW = 190;
-    const btnH = 38;
-    if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      if (puzzleState.gameOver) {
-        resetAndStartLevel(puzzleState.level);
-      } else if (puzzleState.level === 1) {
-        resetAndStartLevel(2);
-      } else {
-        puzzleState.score = 0;
-        resetAndStartLevel(1);
-      }
-    }
-  }
 });
