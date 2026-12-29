@@ -11,9 +11,65 @@ let elapsedTime = 0;
 const keys = {};
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
+  if (e.code === "Digit1") rotateSpectroscopeRing(0);
+  if (e.code === "Digit2") rotateSpectroscopeRing(1);
+  if (e.code === "Digit3") rotateSpectroscopeRing(2);
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
+});
+
+const spectroscope = {
+  x: GAME_WIDTH / 2,
+  y: 235,
+  hoverRing: -1,
+  solved: false,
+  rings: [
+    { radius: 56, angle: Math.PI * 0.5, targetAngle: 0, color: "#ff7b00" },
+    { radius: 40, angle: Math.PI * 1.25, targetAngle: 0, color: "#38bdf8" },
+    { radius: 24, angle: Math.PI * 0.75, targetAngle: 0, color: "#a855f7" },
+  ],
+};
+
+function rotateSpectroscopeRing(index) {
+  const ring = spectroscope.rings[index];
+  if (!ring) return;
+  ring.angle = (ring.angle + Math.PI / 4) % (Math.PI * 2);
+  spectroscope.solved = spectroscope.rings.every(
+    (r) => Math.abs(Math.sin((r.angle - r.targetAngle) / 2)) < 0.05
+  );
+}
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = GAME_WIDTH / rect.width;
+  const scaleY = GAME_HEIGHT / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY,
+  };
+}
+
+canvas.addEventListener("mousemove", (e) => {
+  const pos = getCanvasCoords(e);
+  const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
+  spectroscope.hoverRing = -1;
+  spectroscope.rings.forEach((ring, idx) => {
+    if (Math.abs(dist - ring.radius) < 8) {
+      spectroscope.hoverRing = idx;
+    }
+  });
+  canvas.style.cursor = spectroscope.hoverRing !== -1 ? "pointer" : "default";
+});
+
+canvas.addEventListener("click", (e) => {
+  const pos = getCanvasCoords(e);
+  const dist = Math.hypot(pos.x - spectroscope.x, pos.y - spectroscope.y);
+  spectroscope.rings.forEach((ring, idx) => {
+    if (Math.abs(dist - ring.radius) < 8) {
+      rotateSpectroscopeRing(idx);
+    }
+  });
 });
 
 const player = {
@@ -437,12 +493,108 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawSpectroscope() {
+  const { x, y, rings, hoverRing, solved } = spectroscope;
+  const pulse = (Math.sin(elapsedTime * 4) + 1) * 0.5;
+
+  ctx.save();
+
+  // Glowing molten slag light source from central crucible vat
+  const beamGrad = ctx.createLinearGradient(x, 312, x, y);
+  beamGrad.addColorStop(0, "rgba(255, 140, 26, 0.85)");
+  beamGrad.addColorStop(1, "rgba(255, 210, 90, 0.15)");
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(x - 16, 312);
+  ctx.lineTo(x + 16, 312);
+  ctx.lineTo(x + 8, y);
+  ctx.lineTo(x - 8, y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Outer housing frame
+  ctx.fillStyle = "#1b202b";
+  ctx.strokeStyle = "#4b556b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top target alignment indicator
+  ctx.fillStyle = solved ? "#22c55e" : "#facc15";
+  ctx.beginPath();
+  ctx.moveTo(x, y - 64);
+  ctx.lineTo(x - 6, y - 74);
+  ctx.lineTo(x + 6, y - 74);
+  ctx.closePath();
+  ctx.fill();
+
+  // Interactive puzzle rings
+  rings.forEach((ring, idx) => {
+    const isAligned = Math.abs(Math.sin((ring.angle - ring.targetAngle) / 2)) < 0.05;
+    const isHovered = hoverRing === idx;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ring.angle);
+
+    ctx.strokeStyle = isHovered ? "#ffffff" : isAligned ? "#22c55e" : ring.color;
+    ctx.lineWidth = isHovered ? 6 : 4.5;
+    ctx.shadowColor = isAligned ? "#22c55e" : ring.color;
+    ctx.shadowBlur = isHovered || isAligned ? 12 : 4;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, ring.radius, 0.18, Math.PI * 2 - 0.18);
+    ctx.stroke();
+
+    // Alignment notch marker at top of ring (angle -PI/2)
+    ctx.fillStyle = isAligned ? "#22c55e" : "#e6edf3";
+    ctx.beginPath();
+    ctx.arc(0, -ring.radius, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Central spectral display
+  ctx.fillStyle = "#0d1117";
+  ctx.strokeStyle = solved ? "#22c55e" : "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Spectral wavelength bars inside central display
+  const barColors = ["#ff5400", "#ffbd00", "#38bdf8", "#a855f7"];
+  barColors.forEach((col, i) => {
+    const bx = x - 9 + i * 5;
+    const bh = solved ? 12 : 5 + Math.sin(elapsedTime * 6 + i) * 4 + pulse * 2;
+    ctx.fillStyle = col;
+    ctx.fillRect(bx, y + 6 - bh, 3, bh);
+  });
+
+  // Interactive prompt
+  ctx.textAlign = "center";
+  ctx.font = "12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = solved ? "#4ade80" : "#cbd5e1";
+  ctx.fillText(
+    solved ? "SPECTROSCOPE ALIGNED" : "Click rings or press 1 / 2 / 3 to align",
+    x,
+    y + 84
+  );
+
+  ctx.restore();
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
   drawFoundryEnvironment();
+  drawSpectroscope();
   drawPlayer();
 
   // Title text
@@ -460,7 +612,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 05: Collision Detection", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Molten Slag Spectroscope", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
