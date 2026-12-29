@@ -187,7 +187,22 @@ function checkSpectroscopeSolved() {
 function rotateSpectroscopeRing(index, dir = 1) {
   const ring = spectroscope.rings[index];
   if (!ring) return;
-  ring.angle += (Math.PI / 4) * dir;
+
+  const step = (Math.PI / 4) * dir;
+  ring.angle += step;
+
+  // Momentum transfer to neighboring rings via coupled gears
+  spectroscope.gears.forEach((gear) => {
+    if (gear.coupledRings.includes(index)) {
+      gear.angle += step;
+      gear.coupledRings.forEach((neighborIdx) => {
+        if (neighborIdx !== index && spectroscope.rings[neighborIdx]) {
+          spectroscope.rings[neighborIdx].angle -= step * 0.5;
+        }
+      });
+    }
+  });
+
   checkSpectroscopeSolved();
 }
 
@@ -1049,7 +1064,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 12: Coupled Mechanical Gears", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 13: Ring Momentum Transfer", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
