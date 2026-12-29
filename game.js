@@ -316,7 +316,7 @@ function resetAndStartLevel(levelNum) {
 
 function loadLevel(levelNum) {
   puzzleState.level = levelNum;
-  puzzleState.timer = levelNum === 1 ? 90 : 120;
+  puzzleState.timer = levelNum === 1 ? 180 : 240;
   puzzleState.unlockedCount = 0;
   puzzleState.completed = false;
   puzzleState.gameOver = false;
@@ -2284,7 +2284,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 29: Bug Fixes & Verification", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Kid-Friendly Guided Edition", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
