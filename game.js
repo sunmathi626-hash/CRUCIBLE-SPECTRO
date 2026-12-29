@@ -1480,25 +1480,41 @@ function drawHUD() {
   ctx.fillStyle = "#94a3b8";
   ctx.fillText(`COLLECTED: ${collected.length ? collected.join(", ") : "None"}`, 26, 68);
 
-  // Top-right HUD panel: Current Elemental Lock Objective
+  // Top-right HUD panel: Current Elemental Lock & Multi-Objective Progress
   ctx.fillStyle = "rgba(13, 17, 23, 0.86)";
   ctx.strokeStyle = puzzleState.completed ? "#22c55e" : "#334155";
-  ctx.fillRect(GAME_WIDTH - 246, 16, 230, 56);
-  ctx.strokeRect(GAME_WIDTH - 246, 16, 230, 56);
+  ctx.fillRect(GAME_WIDTH - 246, 16, 230, 88);
+  ctx.strokeRect(GAME_WIDTH - 246, 16, 230, 88);
 
   ctx.textAlign = "left";
   ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   ctx.fillStyle = "#94a3b8";
-  ctx.fillText("CURRENT OBJECTIVE", GAME_WIDTH - 236, 24);
+  ctx.fillText("OBJECTIVES PROGRESS", GAME_WIDTH - 236, 24);
 
-  ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   if (puzzleState.completed) {
     ctx.fillStyle = "#4ade80";
-    ctx.fillText("All Element Locks Unlocked!", GAME_WIDTH - 236, 44);
+    ctx.fillText("✓ All Element Locks Unlocked!", GAME_WIDTH - 236, 42);
   } else {
     ctx.fillStyle = activeEl.accent;
-    ctx.fillText(`Match ${activeEl.symbol} (${activeEl.name}) Spectrum`, GAME_WIDTH - 236, 44);
+    ctx.fillText(`○ Match ${activeEl.symbol} (${activeEl.name}) Spectrum`, GAME_WIDTH - 236, 42);
   }
+
+  ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = spectroscope.solved ? "#4ade80" : "#cbd5e1";
+  ctx.fillText(
+    `${spectroscope.solved ? "✓" : "○"} Gear Sync: ${spectroscope.solved ? "ALIGNED" : "IN PROGRESS"}`,
+    GAME_WIDTH - 236,
+    62
+  );
+
+  const anyHazard = slagCrustZones.some((z) => z.state !== "clear");
+  ctx.fillStyle = anyHazard ? "#facc15" : "#4ade80";
+  ctx.fillText(
+    `• Slag Hazards: ${anyHazard ? "ACTIVE (Use Safe Zones)" : "CLEAR"}`,
+    GAME_WIDTH - 236,
+    80
+  );
 
   // Clear feedback banner with pill background
   if (puzzleState.feedbackMessage) {
@@ -1760,7 +1776,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 23: Safe Zones & Accessible Hazards", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 24: Multi-Objective & Gear Sync", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
