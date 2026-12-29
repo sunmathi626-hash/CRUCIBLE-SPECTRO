@@ -1193,6 +1193,55 @@ function drawHUD() {
   ctx.restore();
 }
 
+function drawGuidedTutorial() {
+  if (puzzleState.level !== 1) return;
+
+  const panelX = 16;
+  const panelY = 100;
+  const panelW = 248;
+  const panelH = 132;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 17, 23, 0.86)";
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(panelX, panelY, panelW, panelH);
+  ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText("GUIDE: DISPERSION & ABSORPTION", panelX + 10, panelY + 8);
+
+  ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillText("• Light splits into a rainbow spectrum.", panelX + 10, panelY + 26);
+  ctx.fillText("• Dark lines reveal the element inside.", panelX + 10, panelY + 41);
+
+  ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#facc15";
+  ctx.fillText("STEP-BY-STEP OBJECTIVES:", panelX + 10, panelY + 62);
+
+  const step1Done = spectroscope.active || spectroscope.solved || puzzleState.unlockedCount > 0;
+  const step2Done = spectroscope.solved || puzzleState.unlockedCount > 0;
+  const step3Done = puzzleState.completed;
+
+  const steps = [
+    { done: step1Done, text: "1. Walk to crucible & press [E]" },
+    { done: step2Done, text: "2. Align 3 rings to top marker" },
+    { done: step3Done, text: "3. Press [Enter] to unlock Fe & Cu" },
+  ];
+
+  ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  steps.forEach((s, i) => {
+    ctx.fillStyle = s.done ? "#4ade80" : "#e2e8f0";
+    ctx.fillText(`${s.done ? "✓" : "○"} ${s.text}`, panelX + 10, panelY + 80 + i * 16);
+  });
+
+  ctx.restore();
+}
+
 function render() {
   // Clear canvas
   ctx.fillStyle = "#111622";
@@ -1203,6 +1252,7 @@ function render() {
   drawPlayer();
   drawElementLocks();
   drawHUD();
+  drawGuidedTutorial();
 
   // Proximity interaction prompt above player when near spectroscope station
   if (isNearSpectroscope()) {
@@ -1240,7 +1290,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 17: Level 1 (Guided Foundry Stage)", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 18: Guided Tutorial & Visual Hints", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
