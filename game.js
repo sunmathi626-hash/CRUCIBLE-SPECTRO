@@ -62,12 +62,12 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter" || e.code === "Space") {
     e.preventDefault();
     if (puzzleState.gameOver) {
-      loadLevel(puzzleState.level);
+      resetAndStartLevel(puzzleState.level);
     } else if (puzzleState.completed && puzzleState.level === 1) {
-      loadLevel(2);
+      resetAndStartLevel(2);
     } else if (puzzleState.completed && puzzleState.level === 2) {
       puzzleState.score = 0;
-      loadLevel(1);
+      resetAndStartLevel(1);
     } else {
       attemptUnlockElement();
     }
