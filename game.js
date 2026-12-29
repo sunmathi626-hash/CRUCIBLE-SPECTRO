@@ -16,6 +16,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Digit3") rotateSpectroscopeRing(2);
   if (e.code === "Digit4") rotateSpectroscopeRing(3);
   if (e.code === "KeyQ") rotateCoupledGear(0);
+  if (e.code === "KeyR") rotateCoupledGear(2);
   if (e.code === "KeyE") {
     if (isNearSpectroscope()) {
       spectroscope.active = !spectroscope.active;
@@ -165,7 +166,10 @@ function loadLevel(levelNum) {
       { radius: 40, angle: Math.PI * 1.75, displayAngle: Math.PI * 1.75, targetAngle: 0, color: "#38bdf8" },
       { radius: 24, angle: Math.PI * 0.25, displayAngle: Math.PI * 0.25, targetAngle: 0, color: "#a855f7" },
     ];
-    spectroscope.gears[1].coupledRings = [1, 2];
+    spectroscope.gears = [
+      { x: GAME_WIDTH / 2 - 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [0, 1], label: "Q" },
+      { x: GAME_WIDTH / 2 + 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [1, 2], label: "E" },
+    ];
     spectroscope.solved = false;
 
     setPuzzleFeedback(
@@ -189,7 +193,11 @@ function loadLevel(levelNum) {
       { radius: 38, angle: Math.PI * 0.25, displayAngle: Math.PI * 0.25, targetAngle: 0, color: "#38bdf8" },
       { radius: 24, angle: Math.PI * 1.75, displayAngle: Math.PI * 1.75, targetAngle: 0, color: "#a855f7" },
     ];
-    spectroscope.gears[1].coupledRings = [1, 2, 3];
+    spectroscope.gears = [
+      { x: GAME_WIDTH / 2 - 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [0, 1], label: "Q" },
+      { x: GAME_WIDTH / 2 + 96, y: 235, radius: 22, teeth: 10, angle: 0, displayAngle: 0, coupledRings: [1, 2, 3], label: "E" },
+      { x: GAME_WIDTH / 2, y: 142, radius: 18, teeth: 8, angle: 0, displayAngle: 0, coupledRings: [0, 3], label: "R" },
+    ];
     spectroscope.solved = false;
 
     setPuzzleFeedback("Level 2: Align all 4 rings (1-4 or click) to unlock Fe, Cu, Na & Ti!", "#facc15", 4.5);
@@ -1652,7 +1660,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 20: Level 2 (Multi-Ring Complexity)", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 21: Level 2 Cross-Coupled Gears", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
