@@ -85,29 +85,60 @@ const elementLocks = elementPatterns.map((el) => ({
   feedbackTimer: 0,
 }));
 
+const puzzleState = {
+  score: 0,
+  unlockedCount: 0,
+  totalLocks: elementLocks.length,
+  completed: false,
+  feedbackMessage: "",
+  feedbackColor: "#e2e8f0",
+  feedbackTimer: 0,
+};
+
+function setPuzzleFeedback(message, color, duration = 2.0) {
+  puzzleState.feedbackMessage = message;
+  puzzleState.feedbackColor = color;
+  puzzleState.feedbackTimer = duration;
+}
+
 function cycleElementPattern() {
   activeElementIndex = (activeElementIndex + 1) % elementPatterns.length;
 }
 
 function attemptUnlockElement() {
+  if (puzzleState.completed) return;
+
   const lock = elementLocks[activeElementIndex];
-  if (lock.unlocked) return;
+  const element = elementPatterns[activeElementIndex];
+  if (lock.unlocked) {
+    setPuzzleFeedback(`${element.symbol} is already unlocked! Press [Tab] for next.`, "#38bdf8", 1.6);
+    return;
+  }
 
   if (spectroscope.solved) {
     lock.unlocked = true;
     lock.feedback = "correct";
     lock.feedbackTimer = 1.5;
+    puzzleState.unlockedCount += 1;
+    puzzleState.score += 250;
 
-    // Scramble rings for the next element lock if any remain
-    if (elementLocks.some((l) => !l.unlocked)) {
+    const nextIdx = elementLocks.findIndex((l) => !l.unlocked);
+    if (nextIdx !== -1) {
+      activeElementIndex = nextIdx;
       spectroscope.rings[0].angle = Math.PI * 0.75;
       spectroscope.rings[1].angle = Math.PI * 1.5;
       spectroscope.rings[2].angle = Math.PI * 0.5;
       spectroscope.solved = false;
+      setPuzzleFeedback(`Matched ${element.name} (${element.symbol})! +250 pts`, "#4ade80", 2.2);
+    } else {
+      puzzleState.completed = true;
+      puzzleState.score += 500;
+      setPuzzleFeedback("ALL ELEMENT LOCKS UNLOCKED! +500 BONUS!", "#facc15", 5.0);
     }
   } else {
     lock.feedback = "incorrect";
     lock.feedbackTimer = 1.0;
+    setPuzzleFeedback(`Misaligned! Align all 3 rings for ${element.symbol}.`, "#f87171", 1.8);
   }
 }
 
@@ -120,6 +151,12 @@ function updateElementLocks(deltaTime) {
       }
     }
   });
+  if (puzzleState.feedbackTimer > 0) {
+    puzzleState.feedbackTimer -= deltaTime;
+    if (puzzleState.feedbackTimer <= 0) {
+      puzzleState.feedbackMessage = "";
+    }
+  }
 }
 
 const spectroscope = {
@@ -859,6 +896,24 @@ function drawElementLocks() {
   ctx.font = "11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   ctx.fillStyle = "#94a3b8";
   ctx.fillText("Align rings & press [Enter] / [Space] to unlock element", GAME_WIDTH / 2, y + boxH + 14);
+
+  // Score & progress HUD
+  ctx.textAlign = "left";
+  ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillText(`SCORE: ${puzzleState.score}`, 24, 34);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText(`LOCKS: ${puzzleState.unlockedCount} / ${puzzleState.totalLocks}`, 24, 54);
+
+  // Clear feedback banner
+  if (puzzleState.feedbackMessage) {
+    ctx.textAlign = "center";
+    ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = puzzleState.feedbackColor;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 8;
+    ctx.fillText(puzzleState.feedbackMessage, GAME_WIDTH / 2, GAME_HEIGHT - 22);
+  }
   ctx.restore();
 }
 
@@ -887,7 +942,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 10: Interactive Element Locks", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 11: Main Puzzle Logic & Rewards", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
