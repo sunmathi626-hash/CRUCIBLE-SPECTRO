@@ -21,6 +21,8 @@ const player = {
   y: 385,
   vx: 0,
   vy: 0,
+  width: 20,
+  height: 14,
   maxSpeed: 210,
   accel: 1400,
   friction: 1100,
@@ -28,6 +30,44 @@ const player = {
   isMoving: false,
   animTime: 0,
 };
+
+// Solid environment obstacles (wall base, furnaces, pillars, central crucible)
+const solidObstacles = [
+  { x: 0, y: 0, w: GAME_WIDTH, h: 348 },           // Back wall
+  { x: 40, y: 330, w: 30, h: 26 },                 // Left support pillar base
+  { x: 890, y: 330, w: 30, h: 26 },                // Right support pillar base
+  { x: 180, y: 330, w: 160, h: 26 },               // Left furnace base
+  { x: 620, y: 330, w: 160, h: 26 },               // Right furnace base
+  { x: 425, y: 335, w: 110, h: 22 },               // Central crucible vat
+];
+
+function rectsOverlap(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+function getPlayerHitbox(x, y) {
+  return {
+    x: x - player.width / 2,
+    y: y + 4,
+    w: player.width,
+    h: player.height,
+  };
+}
+
+function collidesWithObstacles(x, y) {
+  const hitbox = getPlayerHitbox(x, y);
+  for (const obs of solidObstacles) {
+    if (rectsOverlap(hitbox, obs)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function updatePlayer(deltaTime) {
   let inputX = 0;
@@ -70,10 +110,23 @@ function updatePlayer(deltaTime) {
   }
 
   player.isMoving = speed > 8;
-  player.x += player.vx * deltaTime;
-  player.y += player.vy * deltaTime;
 
-  // Restrict movement within the walkable foundry floor
+  // Axis-separated collision resolution for smooth sliding
+  const nextX = player.x + player.vx * deltaTime;
+  if (!collidesWithObstacles(nextX, player.y)) {
+    player.x = nextX;
+  } else {
+    player.vx = 0;
+  }
+
+  const nextY = player.y + player.vy * deltaTime;
+  if (!collidesWithObstacles(player.x, nextY)) {
+    player.y = nextY;
+  } else {
+    player.vy = 0;
+  }
+
+  // Restrict movement within the outer canvas bounds
   const minX = 28;
   const maxX = GAME_WIDTH - 28;
   const minY = 348;
@@ -407,7 +460,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 04: Smooth Movement & Controls", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 05: Collision Detection", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
