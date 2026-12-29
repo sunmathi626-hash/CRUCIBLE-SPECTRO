@@ -37,33 +37,52 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.code === "Enter" || e.code === "Space") {
     e.preventDefault();
-    if (puzzleState.completed && puzzleState.level === 1) {
+    if (puzzleState.gameOver) {
+      loadLevel(puzzleState.level);
+    } else if (puzzleState.completed && puzzleState.level === 1) {
       loadLevel(2);
+    } else if (puzzleState.completed && puzzleState.level === 2) {
+      puzzleState.score = 0;
+      loadLevel(1);
     } else {
       attemptUnlockElement();
     }
   }
-  // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+  // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
-  // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+  // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -129,10 +148,11 @@ const elementLocks = elementPatterns.map((el) => ({
 const puzzleState = {
   level: 1,
   score: 0,
-  timer: 0,
+  timer: 90,
   unlockedCount: 0,
-  totalLocks: elementLocks.length,
+  totalLocks: 2,
   completed: false,
+  gameOver: false,
   feedbackMessage: "",
   feedbackColor: "#e2e8f0",
   feedbackTimer: 0,
@@ -149,6 +169,7 @@ function loadLevel(levelNum) {
   puzzleState.timer = levelNum === 1 ? 90 : 120;
   puzzleState.unlockedCount = 0;
   puzzleState.completed = false;
+  puzzleState.gameOver = false;
 
   if (levelNum === 1) {
     // Level 1: Calm guided foundry stage with 2 easy elemental locks (Fe, Cu)
@@ -245,8 +266,12 @@ function attemptUnlockElement() {
 }
 
 function updateElementLocks(deltaTime) {
-  if (!puzzleState.completed) {
+  if (!puzzleState.completed && !puzzleState.gameOver) {
     puzzleState.timer = Math.max(0, puzzleState.timer - deltaTime);
+    if (puzzleState.timer <= 0) {
+      puzzleState.gameOver = true;
+      setPuzzleFeedback("TIME'S UP! The crucible cooled before all locks were solved.", "#ef4444", 5.0);
+    }
   }
   elementLocks.forEach((lock) => {
     if (lock.feedbackTimer > 0) {
@@ -255,14 +280,21 @@ function updateElementLocks(deltaTime) {
         lock.feedback = null;
       }
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -317,26 +349,40 @@ function rotateSpectroscopeRing(index, dir = 1) {
         if (neighborIdx !== index && spectroscope.rings[neighborIdx]) {
           spectroscope.rings[neighborIdx].angle -= step * 0.5;
         }
-        // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+        // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -354,14 +400,21 @@ function rotateCoupledGear(gearIndex) {
     if (ring) {
       ring.angle += (i % 2 === 0 ? -1 : 1) * (Math.PI / 4);
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -372,27 +425,41 @@ function updateSpectroscope(deltaTime) {
   const lerpSpeed = Math.min(1, deltaTime * 12);
   spectroscope.rings.forEach((ring) => {
     ring.displayAngle += (ring.angle - ring.displayAngle) * lerpSpeed;
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
   spectroscope.gears.forEach((gear) => {
     gear.displayAngle += (gear.angle - gear.displayAngle) * lerpSpeed;
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -416,14 +483,21 @@ canvas.addEventListener("mousemove", (e) => {
     if (Math.abs(dist - ring.radius) < 8) {
       spectroscope.hoverRing = idx;
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -433,28 +507,42 @@ canvas.addEventListener("mousemove", (e) => {
     if (Math.hypot(pos.x - gear.x, pos.y - gear.y) <= gear.radius + 6) {
       spectroscope.hoverGear = idx;
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
 
   canvas.style.cursor =
     spectroscope.hoverRing !== -1 || spectroscope.hoverGear !== -1 ? "pointer" : "default";
-  // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+  // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -466,14 +554,21 @@ canvas.addEventListener("click", (e) => {
     if (Math.abs(dist - ring.radius) < 8) {
       rotateSpectroscopeRing(idx);
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -481,14 +576,21 @@ canvas.addEventListener("click", (e) => {
     if (Math.hypot(pos.x - gear.x, pos.y - gear.y) <= gear.radius + 6) {
       rotateCoupledGear(idx);
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -504,25 +606,39 @@ canvas.addEventListener("click", (e) => {
     if (pos.x >= bx && pos.x <= bx + boxW && pos.y >= lockY && pos.y <= lockY + boxH) {
       activeElementIndex = idx;
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
-  // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+  // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -751,14 +867,21 @@ function drawBackgroundDetails() {
     ctx.stroke();
     ctx.fillStyle = "#4a5266";
     ctx.fillRect(cx - 8, 125, 16, 10);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -783,14 +906,21 @@ function drawPipes() {
     for (let fx = p.x + 60; fx < p.x + p.w - 20; fx += 120) {
       ctx.fillRect(fx, p.y - 3, 8, p.h + 6);
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -801,14 +931,21 @@ function drawPipes() {
     ctx.fillRect(px, 50, 24, 290);
     ctx.fillStyle = "#4b556b";
     ctx.fillRect(px + 4, 50, 5, 290);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -915,14 +1052,21 @@ function drawSandFloorAndLavaChannels(pulse) {
     ctx.fillRect(fx - 16, floorY + 8, 32, channelY - floorY - 8);
     ctx.fillStyle = lavaGrad;
     ctx.fillRect(fx - 11, floorY + 8, 22, channelY - floorY - 4);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -936,14 +1080,21 @@ function drawIndustrialStructures() {
     ctx.fillRect(px, 50, 30, 298);
     ctx.fillStyle = "#353d4f";
     ctx.fillRect(px + 4, 50, 6, 298);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1101,14 +1252,21 @@ function drawCoupledGears() {
     ctx.fillStyle = isHovered ? "#ffffff" : "#94a3b8";
     ctx.fillText(`[${gear.label}]`, gear.x, gear.y + gear.radius + 16);
     ctx.restore();
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1208,14 +1366,21 @@ function drawSpectroscope() {
     ctx.fill();
 
     ctx.restore();
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1236,14 +1401,21 @@ function drawSpectroscope() {
     const bh = solved ? 12 : 5 + Math.sin(elapsedTime * 6 + i) * 4 + pulse * 2;
     ctx.fillStyle = col;
     ctx.fillRect(bx, y + 6 - bh, 3, bh);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1310,14 +1482,21 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
   element.lines.forEach((line) => {
     const lx = left + line.pos * dispW + jitter;
     ctx.fillRect(lx - line.width / 2, top, line.width, dispH);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1338,14 +1517,21 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
   element.lines.forEach((line) => {
     const lx = left + line.pos * dispW;
     ctx.fillRect(lx - line.width / 2, refTop, line.width, dispH - 6);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1420,14 +1606,21 @@ function drawElementLocks() {
       ctx.fillStyle = "#64748b";
       ctx.fillText("•", bx + boxW - 11, y + boxH / 2);
     }
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1595,14 +1788,21 @@ function drawGuidedTutorial() {
   steps.forEach((s, i) => {
     ctx.fillStyle = s.done ? "#4ade80" : "#e2e8f0";
     ctx.fillText(`${s.done ? "✓" : "○"} ${s.text}`, panelX + 10, panelY + 80 + i * 16);
-    // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+    // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
@@ -1611,65 +1811,79 @@ function drawGuidedTutorial() {
 }
 
 function drawCompletionOverlay() {
-  if (!puzzleState.completed) return;
+  if (!puzzleState.completed && !puzzleState.gameOver) return;
 
+  const isGameOver = puzzleState.gameOver;
+  const isVictory = puzzleState.completed && puzzleState.level === 2;
+  const accentColor = isGameOver ? "#ef4444" : isVictory ? "#facc15" : "#22c55e";
   const pulse = (Math.sin(elapsedTime * 5) + 1) * 0.5;
-  const boxW = 340;
-  const boxH = 160;
+  const boxW = 360;
+  const boxH = 180;
   const boxX = GAME_WIDTH / 2 - boxW / 2;
-  const boxY = GAME_HEIGHT / 2 - boxH / 2 - 10;
+  const boxY = GAME_HEIGHT / 2 - boxH / 2 - 6;
+  const remaining = puzzleState.totalLocks - puzzleState.unlockedCount;
 
   ctx.save();
-  ctx.fillStyle = "rgba(11, 15, 23, 0.92)";
-  ctx.strokeStyle = "#22c55e";
+  ctx.fillStyle = "rgba(11, 15, 23, 0.94)";
+  ctx.strokeStyle = accentColor;
   ctx.lineWidth = 2.5;
-  ctx.shadowColor = `rgba(34, 197, 94, ${0.5 + pulse * 0.4})`;
-  ctx.shadowBlur = 20 + pulse * 12;
+  ctx.shadowColor = accentColor;
+  ctx.shadowBlur = 18 + pulse * 10;
   ctx.fillRect(boxX, boxY, boxW, boxH);
   ctx.strokeRect(boxX, boxY, boxW, boxH);
   ctx.shadowBlur = 0;
 
-  // Celebratory animated sparks
-  for (let i = 0; i < 6; i++) {
-    const angle = elapsedTime * 2 + (i * Math.PI) / 3;
-    const sx = GAME_WIDTH / 2 + Math.cos(angle) * (150 + pulse * 12);
-    const sy = GAME_HEIGHT / 2 - 10 + Math.sin(angle) * (65 + pulse * 8);
-    ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#4ade80";
-    ctx.beginPath();
-    ctx.arc(sx, sy, 3, 0, Math.PI * 2);
-    ctx.fill();
+  // Celebratory animated sparks on completion/victory
+  if (!isGameOver) {
+    for (let i = 0; i < 6; i++) {
+      const angle = elapsedTime * 2 + (i * Math.PI) / 3;
+      const sx = GAME_WIDTH / 2 + Math.cos(angle) * (155 + pulse * 12);
+      const sy = GAME_HEIGHT / 2 - 6 + Math.sin(angle) * (70 + pulse * 8);
+      ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#4ade80";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold 22px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillStyle = "#4ade80";
-  ctx.fillText(`LEVEL ${puzzleState.level} COMPLETE!`, GAME_WIDTH / 2, boxY + 34);
+  ctx.font = "bold 21px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = accentColor;
+  ctx.fillText(
+    isGameOver ? "GAME OVER — TIME EXPIRED" : isVictory ? "VICTORY! CRUCIBLE MASTERED" : "LEVEL 1 COMPLETE!",
+    GAME_WIDTH / 2,
+    boxY + 32
+  );
 
   ctx.font = "13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
   ctx.fillStyle = "#e2e8f0";
+  ctx.fillText(`Final Score: ${puzzleState.score}`, GAME_WIDTH / 2, boxY + 64);
+  ctx.fillStyle = "#94a3b8";
   ctx.fillText(
-    `Score: ${puzzleState.score}   |   Time: ${formatTimer(puzzleState.timer)}`,
+    `Solved Locks: ${puzzleState.unlockedCount}/${puzzleState.totalLocks}   |   Remaining Objectives: ${remaining}`,
     GAME_WIDTH / 2,
-    boxY + 66
+    boxY + 88
   );
 
-  if (puzzleState.level === 1) {
-    const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
-    const btnW = 190;
-    const btnH = 38;
+  const btnX = GAME_WIDTH / 2 - 95;
+  const btnY = GAME_HEIGHT / 2 + 34;
+  const btnW = 190;
+  const btnH = 38;
 
-    ctx.fillStyle = "#16a34a";
-    ctx.strokeStyle = "#4ade80";
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(btnX, btnY, btnW, btnH);
-    ctx.strokeRect(btnX, btnY, btnW, btnH);
+  ctx.fillStyle = isGameOver ? "#dc2626" : isVictory ? "#ca8a04" : "#16a34a";
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(btnX, btnY, btnW, btnH);
+  ctx.strokeRect(btnX, btnY, btnW, btnH);
 
-    ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("Continue to Level 2 [Enter]", GAME_WIDTH / 2, btnY + btnH / 2);
-  }
+  ctx.font = "bold 14px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(
+    isGameOver ? "Retry Level [Enter]" : isVictory ? "Play Again [Enter]" : "Continue to Level 2 [Enter]",
+    GAME_WIDTH / 2,
+    btnY + btnH / 2
+  );
 
   ctx.restore();
 }
@@ -1784,7 +1998,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 25: Countdown Timer & Intensity", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 26: Victory & Game Over Screens", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
@@ -1803,14 +2017,21 @@ loadLevel(1);
 requestAnimationFrame((timestamp) => {
   lastTime = timestamp;
   gameLoop(timestamp);
-  // Click "Continue to Level 2" button when level 1 is complete
-  if (puzzleState.completed && puzzleState.level === 1) {
+  // Click Retry / Continue / Play Again buttons on end-of-level screens
+  if (puzzleState.completed || puzzleState.gameOver) {
     const btnX = GAME_WIDTH / 2 - 95;
-    const btnY = GAME_HEIGHT / 2 + 28;
+    const btnY = GAME_HEIGHT / 2 + 34;
     const btnW = 190;
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
-      loadLevel(2);
+      if (puzzleState.gameOver) {
+        loadLevel(puzzleState.level);
+      } else if (puzzleState.level === 1) {
+        loadLevel(2);
+      } else {
+        puzzleState.score = 0;
+        loadLevel(1);
+      }
     }
   }
 });
