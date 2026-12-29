@@ -625,6 +625,57 @@ function drawSpectroscope() {
   );
 
   ctx.restore();
+
+  drawSpectralDispersionDisplay(x, y + 108, solved);
+}
+
+function drawSpectralDispersionDisplay(cx, cy, solved) {
+  const dispW = 220;
+  const dispH = 26;
+  const left = cx - dispW / 2;
+  const top = cy - dispH / 2;
+
+  ctx.save();
+
+  // Spectrometer display housing
+  ctx.fillStyle = "#0d1117";
+  ctx.strokeStyle = solved ? "#22c55e" : "#4b556b";
+  ctx.lineWidth = 2;
+  ctx.fillRect(left - 4, top - 4, dispW + 8, dispH + 8);
+  ctx.strokeRect(left - 4, top - 4, dispW + 8, dispH + 8);
+
+  // Dispersed visible spectrum gradient (red -> violet)
+  const specGrad = ctx.createLinearGradient(left, top, left + dispW, top);
+  specGrad.addColorStop(0.0, "#ef4444");
+  specGrad.addColorStop(0.18, "#f97316");
+  specGrad.addColorStop(0.35, "#eab308");
+  specGrad.addColorStop(0.52, "#22c55e");
+  specGrad.addColorStop(0.68, "#06b6d4");
+  specGrad.addColorStop(0.84, "#3b82f6");
+  specGrad.addColorStop(1.0, "#a855f7");
+
+  ctx.globalAlpha = solved ? 1.0 : 0.72;
+  ctx.fillStyle = specGrad;
+  ctx.fillRect(left, top, dispW, dispH);
+  ctx.globalAlpha = 1.0;
+
+  // Absorption lines (dark vertical bands at characteristic wavelengths)
+  const absorptionLines = [
+    { pos: 0.14, width: 2.5, label: "Fe" },
+    { pos: 0.34, width: 3.0, label: "Na" },
+    { pos: 0.56, width: 2.0, label: "Cu" },
+    { pos: 0.78, width: 2.5, label: "Ti" },
+    { pos: 0.91, width: 2.0, label: "H" },
+  ];
+
+  const jitter = solved ? 0 : Math.sin(elapsedTime * 5) * 2.5;
+  ctx.fillStyle = "rgba(10, 12, 16, 0.9)";
+  absorptionLines.forEach((line) => {
+    const lx = left + line.pos * dispW + jitter;
+    ctx.fillRect(lx - line.width / 2, top, line.width, dispH);
+  });
+
+  ctx.restore();
 }
 
 function render() {
@@ -651,7 +702,7 @@ function render() {
   ctx.shadowBlur = 8;
   ctx.fillStyle = "#d0d7de";
   ctx.font = "16px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-  ctx.fillText("2D Adventure — Phase 07: Spectral Light Bands", GAME_WIDTH / 2, 148);
+  ctx.fillText("2D Adventure — Phase 08: Light Dispersion & Absorption", GAME_WIDTH / 2, 148);
   ctx.restore();
 }
 
