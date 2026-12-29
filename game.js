@@ -80,12 +80,12 @@ window.addEventListener("keydown", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -100,12 +100,12 @@ window.addEventListener("keyup", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -464,12 +464,12 @@ function updateElementLocks(deltaTime) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -534,12 +534,12 @@ function rotateSpectroscopeRing(index, dir = 1) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -553,12 +553,12 @@ function rotateSpectroscopeRing(index, dir = 1) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -586,12 +586,12 @@ function rotateCoupledGear(gearIndex) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -611,12 +611,12 @@ function updateSpectroscope(deltaTime) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -631,12 +631,12 @@ function updateSpectroscope(deltaTime) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -687,12 +687,12 @@ canvas.addEventListener("mousemove", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -711,12 +711,12 @@ canvas.addEventListener("mousemove", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -732,12 +732,12 @@ canvas.addEventListener("mousemove", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -818,12 +818,12 @@ canvas.addEventListener("click", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -840,12 +840,12 @@ canvas.addEventListener("click", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -870,12 +870,12 @@ canvas.addEventListener("click", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -888,12 +888,12 @@ canvas.addEventListener("click", (e) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1133,12 +1133,12 @@ function drawBackgroundDetails() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1172,12 +1172,12 @@ function drawPipes() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1197,12 +1197,12 @@ function drawPipes() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1318,12 +1318,12 @@ function drawSandFloorAndLavaChannels(pulse) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1346,12 +1346,12 @@ function drawIndustrialStructures() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1518,12 +1518,12 @@ function drawCoupledGears() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1632,12 +1632,12 @@ function drawSpectroscope() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1667,12 +1667,12 @@ function drawSpectroscope() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1767,12 +1767,12 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1802,12 +1802,12 @@ function drawSpectralDispersionDisplay(cx, cy, solved) {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -1891,12 +1891,12 @@ function drawElementLocks() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -2093,12 +2093,12 @@ function drawGuidedTutorial() {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
@@ -2404,12 +2404,12 @@ requestAnimationFrame((timestamp) => {
     const btnH = 38;
     if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
       if (puzzleState.gameOver) {
-        loadLevel(puzzleState.level);
+        resetAndStartLevel(puzzleState.level);
       } else if (puzzleState.level === 1) {
-        loadLevel(2);
+        resetAndStartLevel(2);
       } else {
         puzzleState.score = 0;
-        loadLevel(1);
+        resetAndStartLevel(1);
       }
     }
   }
